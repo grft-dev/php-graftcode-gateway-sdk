@@ -7,19 +7,17 @@ namespace GraftcodeModuleAnalyzer\Core\Analysis;
 use Exception;
 use FilesystemIterator;
 use GraftCodeLogger\Logger\LoggerInterface;
-use GraftcodeModuleAnalyzer\Utils\{
-    Const\Chars,
-    Const\FileExtensionName,
-    Exception\Zip\ZipFileOpenException
-};
+use GraftcodeModuleAnalyzer\Utils\Const\Chars;
 use GraftcodeModuleAnalyzer\Core\Handler\{
     Handlers,
     LibraryMetadata
 };
 use GraftcodeModuleAnalyzer\Utils\{
     ComposerLibraryMetadataFactory,
-    InterfaceAnalyzer
+    InterfaceAnalyzer,
+    SecureZipExtractor
 };
+use GraftcodeModuleAnalyzer\Utils\GraftCodeLoggerGma;
 use GraftcodeModuleAnalyzer\Utils\Logger\LoggerManager;
 use ReflectionClass;
 use GraftcodeProtocol\Enums\{
@@ -34,7 +32,6 @@ use GraftcodeProtocol\Protocol\Serializers\UnifiedGraftModelSerializer;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Throwable;
-use ZipArchive;
 
 use function array_merge;
 use function array_shift;
@@ -100,14 +97,14 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
 
             return $this->analyzeGlobalFunctions($localInputPath, $structuredCommand, $methodFilter);
         } catch (Exception $e) {
-            $this->logger->trackException($e, [
+            GraftCodeLoggerGma::trackException($this->logger,$e, [
                 'message' => 'Error during analysis: {error}',
                 'error' => $e->getMessage(),
             ]);
 
             throw $e;
         } catch (Throwable $e) {
-            $this->logger->trackException($e, [
+            GraftCodeLoggerGma::trackException($this->logger,$e, [
                 'message' => 'Unexpected error during analysis: {error}',
                 'error' => $e->getMessage(),
             ]);
@@ -135,11 +132,6 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
             return false;
         }
 
-        $lowercasePath = strtolower($filePath);
-        if (str_ends_with($lowercasePath, FileExtensionName::ZIP_WITH_DOT)) {
-            return true;
-        }
-
         $handle = @fopen($filePath, 'rb');
         if (false === $handle) {
             return false;
@@ -157,21 +149,9 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
 
     public function extractZipFile(string $zipPath): string
     {
-        $zip = new ZipArchive();
-        if (false === $zip->open($zipPath)) {
-            throw new ZipFileOpenException($zipPath);
-        }
+        $extractPath = SecureZipExtractor::extractToSiblingDirectory($zipPath);
 
-        $extractPath = dirname($zipPath) . DIRECTORY_SEPARATOR . pathinfo($zipPath, PATHINFO_FILENAME);
-
-        if (false === is_dir($extractPath)) {
-            mkdir($extractPath, 0755, true);
-        }
-
-        $zip->extractTo($extractPath);
-        $zip->close();
-
-        $this->logger->trackInfo('ZIP extracted to: {path}', ['path' => $extractPath]);
+        GraftCodeLoggerGma::trackInfo($this->logger,'ZIP extracted to: {path}', ['path' => $extractPath]);
 
         return $extractPath;
     }
@@ -213,7 +193,7 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
             return;
         }
 
-        $this->logger->trackInfo('Cleaning up directory: {dir}', ['dir' => $directory]);
+        GraftCodeLoggerGma::trackInfo($this->logger,'Cleaning up directory: {dir}', ['dir' => $directory]);
 
         try {
             $iterator = new RecursiveIteratorIterator(
@@ -238,7 +218,7 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
             }
 
             rmdir($directory);
-            $this->logger->trackInfo('Directory cleaned successfully');
+            GraftCodeLoggerGma::trackInfo($this->logger,'Directory cleaned successfully');
         } catch (Exception $e) {
             $this->logger->trackWarning('Failed to clean directory: {error}', ['error' => $e->getMessage()]);
         } catch (Throwable $e) {
@@ -268,7 +248,7 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
             );
             $handlers->TYPES_TO_ANALYZE = array_merge($handlers->TYPES_TO_ANALYZE, $classesToAnalyze);
 
-            $this->logger->trackInfo(sprintf('Found %d classes to analyze', count($classesToAnalyze)));
+            GraftCodeLoggerGma::trackInfo($this->logger,sprintf('Found %d classes to analyze', count($classesToAnalyze)));
 
             while (!empty($handlers->TYPES_TO_ANALYZE)) {
                 $currentClass = array_shift($handlers->TYPES_TO_ANALYZE);
@@ -298,13 +278,13 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
 
             return $structuredCommand;
         } catch (Exception $e) {
-            $this->logger->trackException($e, [
+            GraftCodeLoggerGma::trackException($this->logger,$e, [
                 'message' => 'Error during class analysis: {error}',
                 'error' => $e->getMessage(),
             ]);
             throw $e;
         } catch (Throwable $e) {
-            $this->logger->trackException($e, [
+            GraftCodeLoggerGma::trackException($this->logger,$e, [
                 'message' => 'Unexpected error during class analysis: {error}',
                 'error' => $e->getMessage(),
             ]);
@@ -331,17 +311,12 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
         $analysisRoot = $this->getAnalysisRootPath($localInputPath);
         $handlers->ANALYSIS_ROOT_PATH = $analysisRoot;
 
-        $payload = $structuredCommand->getPayload();
-        $libraryNamespace = (string) ($payload[0] ?? '');
-        $libraryName = (string) ($payload[1] ?? '');
-        $libraryVersion = (string) ($payload[2] ?? '');
-
         $metadata = new LibraryMetadata(
-            namespace: $libraryNamespace,
-            name: $libraryName,
-            version: $libraryVersion,
-            runtimeName: (string) ($payload[3] ?? ''),
-            gmaUgmVersion: (string) ($payload[4] ?? ''),
+            namespace: (string) ($structuredCommand->getPayloadByIndex(0) ?? ''),
+            name: (string) ($structuredCommand->getPayloadByIndex(1) ?? ''),
+            version: (string) ($structuredCommand->getPayloadByIndex(2) ?? ''),
+            runtimeName: (string) ($structuredCommand->getPayloadByIndex(3) ?? ''),
+            gmaUgmVersion: (string) ($structuredCommand->getPayloadByIndex(4) ?? ''),
         );
 
         $handlers->LIBRARY_ASSEMBLY_NAME = $metadata->getAssemblyName();
@@ -382,7 +357,7 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
         try {
             $globalFunctions = new InterfaceAnalyzer()->returnGlobalFunctionsFromPhp($localInputPath);
 
-            $this->logger->trackInfo(sprintf('Found %d global functions to analyze', count($globalFunctions)));
+            GraftCodeLoggerGma::trackInfo($this->logger,sprintf('Found %d global functions to analyze', count($globalFunctions)));
 
             $handlers = new Handlers();
             $this->configureHandlers($handlers, $localInputPath, $structuredCommand);
@@ -410,13 +385,13 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
 
             return $structuredCommand;
         } catch (Exception $e) {
-            $this->logger->trackException($e, [
+            GraftCodeLoggerGma::trackException($this->logger,$e, [
                 'message' => 'Error during global functions analysis: {error}',
                 'error' => $e->getMessage(),
             ]);
             throw $e;
         } catch (Throwable $e) {
-            $this->logger->trackException($e, [
+            GraftCodeLoggerGma::trackException($this->logger,$e, [
                 'message' => 'Unexpected error during global functions analysis: {error}',
                 'error' => $e->getMessage(),
             ]);

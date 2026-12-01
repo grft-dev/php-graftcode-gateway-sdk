@@ -94,10 +94,11 @@ final class InterfaceAnalyzer extends BaseHandler
         }
 
         $projectRoot = $composerProjectRoot ?? PackageAutoloader::resolveProjectRoot($path);
-        if ($projectRoot !== null) {
-            PackageAutoloader::registerFromProjectRoot($projectRoot);
-        }
+        $projectAutoloader = $projectRoot !== null
+            ? PackageAutoloader::registerFromProjectRoot($projectRoot)
+            : null;
 
+        try {
         $phpFiles = match (true) {
             is_file($path) && str_ends_with($path, '.php') => [$path],
             is_dir($path) => self::findPhpFilesRecursively($path),
@@ -120,23 +121,15 @@ final class InterfaceAnalyzer extends BaseHandler
                 }
 
                 $classNames = self::extractClassNamesFromAst($ast);
+                $fileLoaded = false;
 
                 foreach ($classNames as $className) {
-                    if (
-                        false === class_exists($className)
-                        && false === interface_exists($className)
-                        && false === trait_exists($className)
-                        && false === enum_exists($className)
-                    ) {
+                    if (false === self::isDeclaredTypeLoaded($className) && false === $fileLoaded) {
                         require_once $phpFile;
+                        $fileLoaded = true;
                     }
 
-                    if (
-                        class_exists($className, false)
-                        || interface_exists($className, false)
-                        || trait_exists($className, false)
-                        || enum_exists($className, false)
-                    ) {
+                    if (self::isDeclaredTypeLoaded($className)) {
                         $classes[] = new ReflectionClass($className);
                     }
                 }
@@ -160,6 +153,19 @@ final class InterfaceAnalyzer extends BaseHandler
         }
 
         return $classes;
+        } finally {
+            if ($projectAutoloader !== null) {
+                PackageAutoloader::unregister($projectAutoloader);
+            }
+        }
+    }
+
+    private static function isDeclaredTypeLoaded(string $typeName): bool
+    {
+        return class_exists($typeName, false)
+            || interface_exists($typeName, false)
+            || trait_exists($typeName, false)
+            || enum_exists($typeName, false);
     }
 
     private static function findPhpFilesRecursively(string $directory): array

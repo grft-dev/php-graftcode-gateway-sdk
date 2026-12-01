@@ -69,7 +69,23 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
         Handlers $handlers
     ): UnifiedGraftModelInterface {
         try {
+            $handlers->LIST_ARRAY_ELEMENT_TYPE_NAME = '';
+            $handlers->LIST_ARRAY_ELEMENT_TYPE_STACK = [];
             $typeName = $this->extractTypeName($analyzedObject);
+
+            $listAsBracketArray = $this->normalizeListGenericToBracketNotation($typeName);
+            if ($listAsBracketArray !== null) {
+                $typeName = $listAsBracketArray['bracketType'];
+                $handlers->LIST_ARRAY_ELEMENT_TYPE_STACK = $listAsBracketArray['nestedElementOverrides'];
+                $handlers->LIST_ARRAY_ELEMENT_TYPE_NAME = $listAsBracketArray['elementType'];
+                $analyzedObject = new readonly class($typeName) {
+                    public function __construct(public string $type) {}
+                    public function __toString(): string
+                    {
+                        return $this->type;
+                    }
+                };
+            }
 
             $unwrappedAsync = AsyncWrapperTypeHelper::tryUnwrap($typeName);
             if ($unwrappedAsync !== null) {
@@ -88,13 +104,6 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
                 return $this->generateUnifiedGraftModel($innerTypeObject, $parentCommand, $handlers);
             }
 
-            if (str_contains($typeName, '<')) {
-                $genericHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::TYPE_USAGE_GENERIC->value] ?? null;
-                if ($genericHandler instanceof HandlersInterface) {
-                    return $genericHandler->generateUnifiedGraftModel($analyzedObject, $parentCommand, $handlers);
-                }
-            }
-
             // Dispatch to appropriate handler based on type detection (similar to netcore)
             // Check for void first
             if ($typeName === Types::VOID || strtolower($typeName) === Types::VOID) {
@@ -104,11 +113,22 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
                 }
             }
 
-            // Check for arrays
-            if ($typeName === Types::ARRAY || strtolower($typeName) === Types::ARRAY) {
+            // Bracket arrays before generic syntax (e.g. list<array<K,V>> → array<K,V>[])
+            if (
+                $typeName === Types::ARRAY
+                || strtolower($typeName) === Types::ARRAY
+                || $this->isBracketArrayTypeNotation($typeName)
+            ) {
                 $arrayHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::TYPE_USAGE_ARRAY->value] ?? null;
                 if ($arrayHandler instanceof HandlersInterface) {
                     return $arrayHandler->generateUnifiedGraftModel($analyzedObject, $parentCommand, $handlers);
+                }
+            }
+
+            if (str_contains($typeName, '<')) {
+                $genericHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::TYPE_USAGE_GENERIC->value] ?? null;
+                if ($genericHandler instanceof HandlersInterface) {
+                    return $genericHandler->generateUnifiedGraftModel($analyzedObject, $parentCommand, $handlers);
                 }
             }
 
@@ -118,6 +138,11 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
                 if ($aliasHandler instanceof HandlersInterface) {
                     return $aliasHandler->generateUnifiedGraftModel($analyzedObject, $parentCommand, $handlers);
                 }
+            }
+
+            $unionEncoded = $this->tryEncodeUnionType($analyzedObject, $typeName, $parentCommand, $handlers);
+            if ($unionEncoded !== null) {
+                return $unionEncoded;
             }
 
             // Default to primitive handler
@@ -196,6 +221,14 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
             };
         }
 
+        $nonNullTypes = array_values(array_filter(
+            $types,
+            static fn (string $typeName): bool => $typeName !== Types::NULL
+        ));
+        if (count($nonNullTypes) === 1 && count($nonNullTypes) < count($types)) {
+            return $nonNullTypes[0];
+        }
+
         return implode(SpecialChars::OR, $types);
     }
 
@@ -230,14 +263,14 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
             return $this->handleUnionTypePrimitive($cleanTypeName);
         }
 
-        // Handle intersection types
+        // Handle intersection types (PHP 8.1+; no cross-runtime intersection syntax)
         if (str_contains($cleanTypeName, SpecialChars::END)) {
-            return GraftCodePrimitiveTypeMapping::OBJECT;
+            return GraftCodePrimitiveTypeMapping::UNKNOWN;
         }
 
-        // Handle array types
+        // Handle array bracket notation when not dispatched to TYPE_USAGE_ARRAY
         if (str_ends_with($typeName, SpecialChars::SQUARE_BRACKET) || str_starts_with($typeName, Types::ARRAY)) {
-            return GraftCodePrimitiveTypeMapping::ARRAY;
+            return GraftCodePrimitiveTypeMapping::UNKNOWN;
         }
 
         // Handle nullable types
@@ -270,20 +303,19 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
             $nonNullTypes = array_filter($types, fn($t) => $t !== Types::NULL);
             if (count($nonNullTypes) === 1) {
                 $singleType = reset($nonNullTypes);
-                return GraftCodePrimitiveTypeMapping::fromString($singleType) ?? GraftCodePrimitiveTypeMapping::OBJECT;
+                return GraftCodePrimitiveTypeMapping::fromString($singleType) ?? GraftCodePrimitiveTypeMapping::UNKNOWN;
             }
         }
 
-        // Multiple non-null types = complex object
-        return GraftCodePrimitiveTypeMapping::OBJECT;
+        // Multi-member unions / DNF (PHP 8.0–8.2+)
+        return GraftCodePrimitiveTypeMapping::UNKNOWN;
     }
 
     private function mapComplexType(string $typeName): int
     {
         return match (true) {
             str_contains($typeName, Types::CLOSURE) || str_contains($typeName, Types::CALLABLE) => GraftCodePrimitiveTypeMapping::CLOSURE,
-            str_contains($typeName, Types::ITERATOR), str_contains($typeName, Types::GENERATOR) => GraftCodePrimitiveTypeMapping::ITERABLE,
-            default => GraftCodePrimitiveTypeMapping::OBJECT
+            default => GraftCodePrimitiveTypeMapping::GRAFT_TYPE
         };
     }
 
@@ -345,6 +377,185 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
      *
      * @throws Exception
      */
+    protected function unwrapTypeUsageWrapper(UnifiedGraftModel $model): UnifiedGraftModel
+    {
+        if (
+            $model->getUnifiedGraftModelType() === UnifiedGraftModelType::TYPE_USAGE
+            && $model->getPayloadSize() === 1
+            && $model->getPayloadByIndex(0) instanceof UnifiedGraftModel
+        ) {
+            return $model->getPayloadByIndex(0);
+        }
+
+        return $model;
+    }
+
+    protected function wrapTypeUsageNode(UnifiedGraftModel $innerNode): UnifiedGraftModel
+    {
+        $wrapper = new UnifiedGraftModel(
+            RuntimeName::PHP,
+            UnifiedGraftModelType::TYPE_USAGE,
+        );
+
+        return $wrapper->addArgToPayload($innerNode);
+    }
+
+  /**
+     * Encode TYPE_USAGE_UNION when reflection or PHPDoc type string has ≥2 non-null members.
+     *
+     * @throws Exception
+     */
+    private function tryEncodeUnionType(
+        mixed $analyzedObject,
+        string $typeName,
+        UnifiedGraftModel $parentCommand,
+        Handlers $handlers
+    ): ?UnifiedGraftModelInterface {
+        if (str_contains($typeName, SpecialChars::END)) {
+            return null;
+        }
+
+        $unionHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::TYPE_USAGE_UNION->value] ?? null;
+        if (!$unionHandler instanceof SharedUnionTypeHandler) {
+            return null;
+        }
+
+        if ($analyzedObject instanceof ReflectionUnionType) {
+            if ($this->isNullableOnlyUnion($analyzedObject)) {
+                return null;
+            }
+            return $this->encodeReflectionUnionType($analyzedObject, $parentCommand, $handlers, $unionHandler);
+        }
+
+        if (str_contains($typeName, SpecialChars::OR)) {
+            if ($this->isNullableOnlyUnionString($typeName)) {
+                return null;
+            }
+            return $this->encodeStringUnionType($typeName, $parentCommand, $handlers, $unionHandler);
+        }
+
+        return null;
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function encodeReflectionUnionType(
+        ReflectionUnionType $unionType,
+        UnifiedGraftModel $parentCommand,
+        Handlers $handlers,
+        SharedUnionTypeHandler $unionHandler
+    ): UnifiedGraftModelInterface {
+        $memberTypes = [];
+        $hasNull = false;
+
+        foreach ($unionType->getTypes() as $type) {
+            if ($type instanceof ReflectionNamedType && strtolower($type->getName()) === Types::NULL) {
+                $hasNull = true;
+                continue;
+            }
+            $memberTypes[] = $type;
+        }
+
+        if (count($memberTypes) < 2) {
+            return null;
+        }
+
+        $unionIsNullable = $hasNull ? IsNullable::TRUE : IsNullable::FALSE;
+
+        $unionNode = $unionHandler->generateUnifiedGraftModel(
+            new UnionTypeAnalyzeInput($unionIsNullable, $memberTypes),
+            $parentCommand,
+            $handlers
+        );
+
+        return $this->wrapTypeUsageNode($unionNode);
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function encodeStringUnionType(
+        string $typeName,
+        UnifiedGraftModel $parentCommand,
+        Handlers $handlers,
+        SharedUnionTypeHandler $unionHandler
+    ): ?UnifiedGraftModelInterface {
+        $parts = array_map('trim', explode(SpecialChars::OR, $typeName));
+        $parts = array_values(array_filter($parts, static fn (string $part): bool => $part !== ''));
+
+        $hasNull = false;
+        $nonNullParts = [];
+        foreach ($parts as $part) {
+            if (strtolower($part) === Types::NULL) {
+                $hasNull = true;
+                continue;
+            }
+            $nonNullParts[] = $part;
+        }
+
+        if (count($nonNullParts) < 2) {
+            return null;
+        }
+
+        $memberTypes = [];
+        foreach ($nonNullParts as $part) {
+            $memberTypes[] = new readonly class ($part) {
+                public function __construct(public string $type) {}
+
+                public function __toString(): string
+                {
+                    return $this->type;
+                }
+            };
+        }
+
+        $unionIsNullable = $hasNull ? IsNullable::TRUE : IsNullable::FALSE;
+        $unionNode = $unionHandler->generateUnifiedGraftModel(
+            new UnionTypeAnalyzeInput($unionIsNullable, $memberTypes),
+            $parentCommand,
+            $handlers
+        );
+
+        return $this->wrapTypeUsageNode($unionNode);
+    }
+
+    private function isNullableOnlyUnion(ReflectionUnionType $unionType): bool
+    {
+        $nonNullCount = 0;
+        $hasNull = false;
+
+        foreach ($unionType->getTypes() as $type) {
+            if ($type instanceof ReflectionNamedType && strtolower($type->getName()) === Types::NULL) {
+                $hasNull = true;
+                continue;
+            }
+            $nonNullCount++;
+        }
+
+        return $hasNull && $nonNullCount === 1;
+    }
+
+    private function isNullableOnlyUnionString(string $typeName): bool
+    {
+        $parts = array_map('trim', explode(SpecialChars::OR, $typeName));
+        $hasNull = false;
+        $nonNullCount = 0;
+
+        foreach ($parts as $part) {
+            if ($part === '') {
+                continue;
+            }
+            if (strtolower($part) === Types::NULL) {
+                $hasNull = true;
+                continue;
+            }
+            $nonNullCount++;
+        }
+
+        return $hasNull && $nonNullCount === 1;
+    }
+
     public function buildPrimitiveTypeUsage(
         string $resolvedTypeName,
         int $isNullable,
@@ -353,6 +564,14 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
         $primitiveType = $this->mapToPrimitiveType($resolvedTypeName);
         $namespace = TypeNameResolver::extractNamespace($resolvedTypeName);
         $typeName = TypeNameResolver::extractShortName($resolvedTypeName);
+        if (
+            $isNullable === IsNullable::TRUE->value
+            && !str_contains($typeName, SpecialChars::OR)
+            && strtolower($typeName) !== Types::NULL
+            && $this->shouldAugmentNullableTypeNameWithNullSuffix($primitiveType)
+        ) {
+            $typeName .= SpecialChars::OR . Types::NULL;
+        }
         $assembly = TypeAssemblyResolver::resolve($resolvedTypeName, $primitiveType, $handlers);
 
         $typeUsageWrapper = new UnifiedGraftModel(
@@ -372,5 +591,196 @@ class SharedTypeHandler extends BaseHandler implements HandlersInterface
         $command = $command->addArgToPayload($assembly['assemblyVersion']);
 
         return $typeUsageWrapper->addArgToPayload($command);
+    }
+
+    /**
+     * PHP unrestricted / undeclared types: UNKNOWN on UGM with hint "mixed" (cross-runtime GCG → object/any).
+     */
+    public function buildMixedTypeUsage(Handlers $handlers, int $isNullable = 0): UnifiedGraftModelInterface
+    {
+        return $this->buildPrimitiveTypeUsage(Types::MIXED, $isNullable, $handlers);
+    }
+
+    /**
+     * PHPDoc / static-analysis {@code list<T>} → {@code T[]} for TYPE_USAGE_ARRAY (cross-runtime safe).
+     * Nested {@code list<list<U>>} adds one bracket level on the element base; depth is expressed as nested TYPE_USAGE_ARRAY nodes (JVM/Node), not {@code string[][]} with a nested ARRAY child.
+     * Nullable {@code ?list<T>}, {@code list<T>|null}, and {@code null|list<T>} keep nullability on the resulting bracket type.
+     */
+    /**
+     * @return array{bracketType: string, elementType: string, nestedElementOverrides: list<string>}|null
+     */
+    private function normalizeListGenericToBracketNotation(string $typeName): ?array
+    {
+        $trimmed = trim($typeName);
+        $containerNullable = false;
+
+        if (str_starts_with($trimmed, SpecialChars::QUESTION_MARK)) {
+            $containerNullable = true;
+            $trimmed = trim(substr($trimmed, 1));
+        }
+
+        if (preg_match('/^' . preg_quote(Types::NULL, '/') . '\s*\|\s*/i', $trimmed) === 1) {
+            $containerNullable = true;
+            $trimmed = trim((string) preg_replace(
+                '/^' . preg_quote(Types::NULL, '/') . '\s*\|\s*/i',
+                '',
+                $trimmed
+            ));
+        }
+
+        if (!preg_match('/^list\s*</i', $trimmed)) {
+            return null;
+        }
+
+        $openBracket = stripos($trimmed, '<');
+        if ($openBracket === false) {
+            return null;
+        }
+
+        $inner = $this->extractBalancedAngleBracketContent($trimmed, $openBracket + 1);
+        if ($inner === null) {
+            return null;
+        }
+
+        $afterClosingBracket = $openBracket + 1 + strlen($inner) + 1;
+        $remainder = trim(substr($trimmed, $afterClosingBracket));
+        $nullUnionSuffix = $this->extractListNullUnionSuffix($remainder);
+        if ($nullUnionSuffix === false) {
+            return null;
+        }
+
+        $normalizedInner = $this->normalizeListGenericToBracketNotation($inner);
+        if (is_array($normalizedInner)) {
+            $elementTypeForNode = $normalizedInner['bracketType'];
+            [$bracketElementBase] = $this->splitListBracketTypeBase($normalizedInner['bracketType']);
+            $nestedElementOverrides = $normalizedInner['nestedElementOverrides'];
+            if ($normalizedInner['elementType'] !== $normalizedInner['bracketType']) {
+                $nestedElementOverrides[] = $normalizedInner['elementType'];
+            } elseif ($nestedElementOverrides !== []) {
+                array_unshift($nestedElementOverrides, $normalizedInner['bracketType']);
+            }
+        } else {
+            $elementTypeForNode = trim($inner);
+            $bracketElementBase = $this->bracketBaseForListElement($elementTypeForNode);
+            $nestedElementOverrides = [];
+        }
+
+        $listNullSuffix = $nullUnionSuffix;
+        if ($containerNullable && $listNullSuffix === '') {
+            $listNullSuffix = SpecialChars::OR . Types::NULL;
+        }
+
+        return [
+            'bracketType' => $bracketElementBase . SpecialChars::SQUARE_BRACKET . $listNullSuffix,
+            'elementType' => $elementTypeForNode,
+            'nestedElementOverrides' => $nestedElementOverrides,
+        ];
+    }
+
+    /**
+     * Strips trailing {@code []} and optional {@code |null} from an inner list bracket type (e.g. {@code string[]|null} → base {@code string}).
+     *
+     * @return array{0: string}
+     */
+    private function splitListBracketTypeBase(string $bracketType): array
+    {
+        $base = rtrim($bracketType);
+        $base = rtrim(preg_replace('/\|\s*' . preg_quote(Types::NULL, '/') . '$/i', '', $base) ?? $base);
+        $base = ltrim(preg_replace('/^' . preg_quote(Types::NULL, '/') . '\s*\|\s*/i', '', $base) ?? $base);
+
+        while (str_ends_with($base, SpecialChars::SQUARE_BRACKET)) {
+            $base = substr($base, 0, -strlen(SpecialChars::SQUARE_BRACKET));
+        }
+
+        return [$base];
+    }
+
+    private function bracketBaseForListElement(string $elementType): string
+    {
+        $trimmed = trim($elementType);
+        if (str_starts_with($trimmed, SpecialChars::QUESTION_MARK)) {
+            return trim(substr($trimmed, 1));
+        }
+
+        if (str_contains($trimmed, SpecialChars::OR)) {
+            $parts = array_map(static fn (string $part): string => trim($part), explode(SpecialChars::OR, $trimmed));
+            $nonNull = array_values(array_filter(
+                $parts,
+                static fn (string $part): bool => strtolower($part) !== Types::NULL
+            ));
+            if (count($nonNull) === 1) {
+                return $nonNull[0];
+            }
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * @return string Allowed suffix (e.g. {@code |null}) or empty string; {@code false} when remainder is invalid.
+     */
+    private function extractListNullUnionSuffix(string $remainder): string|false
+    {
+        if ($remainder === '') {
+            return '';
+        }
+
+        if (preg_match('/^\|\s*' . preg_quote(Types::NULL, '/') . '$/i', $remainder) === 1) {
+            return SpecialChars::OR . Types::NULL;
+        }
+
+        return false;
+    }
+
+    protected function isBracketArrayTypeNotation(string $typeName): bool
+    {
+        $trimmed = trim($typeName);
+        if (str_ends_with($trimmed, SpecialChars::SQUARE_BRACKET)) {
+            return true;
+        }
+
+        return preg_match('/\[]\s*\|\s*' . preg_quote(Types::NULL, '/') . '$/i', $trimmed) === 1;
+    }
+
+    private function extractBalancedAngleBracketContent(string $typeName, int $contentStart): ?string
+    {
+        $depth = 0;
+        $content = '';
+        $length = strlen($typeName);
+
+        for ($i = $contentStart; $i < $length; $i++) {
+            $char = $typeName[$i];
+            if ($char === '<') {
+                $depth++;
+                $content .= $char;
+                continue;
+            }
+            if ($char === '>') {
+                if ($depth === 0) {
+                    return $content;
+                }
+                $depth--;
+                $content .= $char;
+                continue;
+            }
+            $content .= $char;
+        }
+
+        return null;
+    }
+
+    private function shouldAugmentNullableTypeNameWithNullSuffix(int $primitiveType): bool
+    {
+        return in_array(
+            $primitiveType,
+            [
+                GraftCodePrimitiveTypeMapping::STRING,
+                GraftCodePrimitiveTypeMapping::INTEGER,
+                GraftCodePrimitiveTypeMapping::BOOLEAN,
+                GraftCodePrimitiveTypeMapping::FLOAT,
+                GraftCodePrimitiveTypeMapping::DOUBLE,
+            ],
+            true
+        );
     }
 }

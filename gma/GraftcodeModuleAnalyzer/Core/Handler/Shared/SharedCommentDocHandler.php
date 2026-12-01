@@ -489,7 +489,7 @@ final class SharedCommentDocHandler extends BaseHandler implements HandlersInter
     {
         $stripped = preg_replace('/^\s*\/\*\*+/', '', $rawDoc);
         $stripped = preg_replace('/\*+\/\s*$/', '', $stripped ?? '');
-        $stripped = preg_replace('/^\s*\*\s?/m', '', $stripped ?? '');
+        $stripped = preg_replace('/^\s*\*[ \t]?/m', '', $stripped ?? '');
         return $stripped ?? '';
     }
 }

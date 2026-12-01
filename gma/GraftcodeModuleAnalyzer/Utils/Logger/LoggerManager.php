@@ -51,7 +51,7 @@ final class LoggerManager
      */
     public static function getLogger(): LoggerInterface
     {
-        return self::getClient()->getLogger();
+        return new ScopedLogger(self::getClient()->getLogger());
     }
 
     public static function reset(): void

@@ -32,7 +32,11 @@ final class TypeAssemblyResolver
             ];
         }
 
-        if (class_exists($resolvedTypeName) || interface_exists($resolvedTypeName) || trait_exists($resolvedTypeName)) {
+        if (
+            class_exists($resolvedTypeName, false)
+            || interface_exists($resolvedTypeName, false)
+            || trait_exists($resolvedTypeName, false)
+        ) {
             try {
                 $reflection = new ReflectionClass($resolvedTypeName);
                 $fromPath = self::resolveFromFilePath($reflection->getFileName(), $handlers);
@@ -44,7 +48,31 @@ final class TypeAssemblyResolver
             }
         }
 
+        $fromComposerAutoload = self::resolveFromComposerAutoloadMetadata($resolvedTypeName, $handlers);
+        if ($fromComposerAutoload !== null) {
+            return $fromComposerAutoload;
+        }
+
         return ['assemblyName' => '', 'assemblyVersion' => ''];
+    }
+
+    /**
+     * @return array{assemblyName: string, assemblyVersion: string}|null
+     */
+    private static function resolveFromComposerAutoloadMetadata(string $fqcn, Handlers $handlers): ?array
+    {
+        if ($handlers->ANALYSIS_ROOT_PATH === '') {
+            return null;
+        }
+
+        $projectRoot = PackageAutoloader::resolveProjectRoot($handlers->ANALYSIS_ROOT_PATH)
+            ?? $handlers->ANALYSIS_ROOT_PATH;
+        $filePath = PackageAutoloader::resolveClassFilePath($projectRoot, $fqcn);
+        if ($filePath === null) {
+            return null;
+        }
+
+        return self::resolveFromFilePath($filePath, $handlers);
     }
 
     private static function isPhpBuiltin(string $resolvedTypeName): bool

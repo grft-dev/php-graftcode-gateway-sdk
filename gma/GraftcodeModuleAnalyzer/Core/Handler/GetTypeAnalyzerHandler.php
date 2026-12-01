@@ -259,7 +259,7 @@ final class GetTypeAnalyzerHandler extends BaseHandler implements HandlersInterf
         }
 
         foreach ($clazz->getInterfaceNames() as $interfaceName) {
-            if (!class_exists($interfaceName) && !interface_exists($interfaceName)) {
+            if (!class_exists($interfaceName, false) && !interface_exists($interfaceName, false)) {
                 continue;
             }
             $interfaceReflection = new ReflectionClass($interfaceName);

@@ -8,7 +8,7 @@
         "php": "^8.4",
         "graftcode/graftcode-php-storage": "2.0.4",
         "graftcode/graftcode-php-logger": "3.0.5",
-        "graftcode/graftcode-php-protocol": "1.9.4",
+        "graftcode/graftcode-php-protocol": "1.9.7",
         "nikic/php-parser": "^5.3"
     },
     "require-dev": {

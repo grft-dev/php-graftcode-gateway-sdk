@@ -244,7 +244,7 @@ final class GetStaticFieldAnalyzerHandler extends BaseHandler implements Handler
     {
         $typeName = $type->getName();
 
-        if (class_exists($typeName)) {
+        if (class_exists($typeName, false)) {
             $reflectionClass = new ReflectionClass($typeName);
             if ($reflectionClass->hasMethod('getGenericArguments')) {
                 $typeName = $this->extractGenericTypeName($typeName);

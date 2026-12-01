@@ -28,6 +28,8 @@ use GraftcodeModuleAnalyzer\Utils\Exception\{
     LocalAnalysisFailedException,
     MissingComposerVersionException
 };
+use GraftcodeModuleAnalyzer\Utils\AnalysisLoggingScope;
+use GraftcodeModuleAnalyzer\Utils\GraftCodeLoggerGma;
 use GraftcodeModuleAnalyzer\Utils\Logger\LoggerManager;
 use GraftcodeProtocol\Protocol\Serializers\{
     HostedLibraryStatisticsToJsonSerializer,
@@ -45,17 +47,21 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
     private LoggerClientInterface $loggerClient;
     private LoggerInterface $logger;
     private AnalysisEngineInterface $analysisEngine;
+    private bool $loggingDisabled;
 
     /**
      * @throws Throwable
      */
-    public function __construct()
+    public function __construct(bool $disableLogging = false)
     {
+        $this->loggingDisabled = $disableLogging;
         $this->loggerClient = LoggerManager::getClient();
-        $this->logger = $this->loggerClient->getLogger();
+        $this->logger = LoggerManager::getLogger();
         $this->analysisEngine = new AnalysisEngine();
 
-        $this->logger->trackInfo('PHP ModuleAnalyzerLocal initialized');
+        if (!$disableLogging) {
+            $this->logger->trackInfo('PHP ModuleAnalyzerLocal initialized');
+        }
     }
 
     /**
@@ -64,7 +70,11 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
      */
     public function analyzeLocalRuntime(string $typeNames, string $methodFilter = ''): array
     {
-        return $this->analyzeLocal($this->resolveLoadedProjectPath($typeNames), $typeNames, $methodFilter);
+        return $this->analyzeLocal(
+            $this->resolveLoadedProjectPath($typeNames),
+            $typeNames,
+            $methodFilter,
+        );
     }
 
     /**
@@ -98,14 +108,19 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
         throw new RuntimeException('Type not found for filter: ' . $filter);
     }
 
-    public function analyzeLocal(string $sourcePath, string $typeFilter = '', string $methodFilter = ''): array
-    {
-        $operation = $this->loggerClient->startOperation(null, null, __FUNCTION__);
+    public function analyzeLocal(
+        string $sourcePath,
+        string $typeFilter = '',
+        string $methodFilter = '',
+    ): array {
+        $suppressToken = $this->loggingDisabled ? AnalysisLoggingScope::enterSuppress() : null;
+        $operation = $this->loggingDisabled ? null : $this->loggerClient->startOperation(null, null, __FUNCTION__);
         $outcome = OperationOutcome::Success;
 
         $this->validateSourcePath($sourcePath);
 
-        $this->logger->trackInfo(
+        GraftCodeLoggerGma::trackInfo(
+            $this->logger,
             'Starting local PHP analysis for path={sourcePath}',
             ['sourcePath' => $sourcePath],
         );
@@ -128,7 +143,7 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
             return $this->analysisEngine->serializeResult($structuredCommand);
         } catch (Exception $e) {
             $outcome = OperationOutcome::Failure;
-            $this->logger->trackException($e, [
+            GraftCodeLoggerGma::trackException($this->logger, $e, [
                 'message' => 'Local analysis failed: {error}',
                 'error' => $e->getMessage(),
                 'sourcePath' => $sourcePath,
@@ -137,14 +152,15 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
             throw $e;
         } catch (Throwable $e) {
             $outcome = OperationOutcome::Failure;
-            $this->logger->trackException($e, [
+            GraftCodeLoggerGma::trackException($this->logger, $e, [
                 'message' => 'Unexpected error during local analysis: {error}',
                 'error' => $e->getMessage(),
             ]);
 
             throw new LocalAnalysisFailedException($e->getMessage(), $e);
         } finally {
-            $operation->close($outcome->isSuccess(), $outcome->value);
+            $operation?->close($outcome->isSuccess(), $outcome->value);
+            $suppressToken?->dispose();
         }
     }
 
@@ -152,6 +168,20 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
      * @throws Exception
      */
     public function getDependencyTreeLocal(string $sourcePath): string
+    {
+        $suppressToken = $this->loggingDisabled ? AnalysisLoggingScope::enterSuppress() : null;
+
+        try {
+            return $this->buildDependencyTreeLocal($sourcePath);
+        } finally {
+            $suppressToken?->dispose();
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function buildDependencyTreeLocal(string $sourcePath): string
     {
         $this->validateSourcePath($sourcePath);
 
@@ -236,7 +266,7 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
             throw new CannotLoadComposerJsonException();
         }
 
-        $this->logger->trackInfo('Read composer.json metadata: {name} {version}', [
+        GraftCodeLoggerGma::trackInfo($this->logger, 'Read composer.json metadata: {name} {version}', [
             'NameSpace' => $metadata->namespace,
             'Name' => $metadata->name,
             'Version' => $metadata->version,

@@ -89,5 +89,8 @@ enum UnifiedGraftModelType: int
     case ABSTRACT_STATIC_METHOD = 70;
     case READONLY_SETTER = 71;
     case METHOD_COMPLETION = 72;
+    case ANNOTATIONS = 73; // language attributes; optional trailing suffix
+    case ANNOTATION_DEPRECATED = 74; // payload: message, since, forRemoval, isError
+    case TYPE_USAGE_UNION = 75; // payload: IS_NULLABLE, TYPE_USAGE_NODE...
 }
 

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace GraftcodeModuleAnalyzer\Core\Handler;
 
 use Exception;
-use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedCommentDocHandler;
-use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedMethodCompletionAnalyzerHandler;
+use GraftcodeModuleAnalyzer\Core\Handler\Shared\{
+    SharedCommentDocHandler,
+    SharedMethodCompletionAnalyzerHandler,
+    SharedTypeHandler
+};
 use GraftcodeModuleAnalyzer\Utils\Exception\InvokeInstanceMethodAnalyzerHandlerException;
 use GraftcodeModuleAnalyzer\Utils\TypeNameResolver;
 use GraftcodeModuleAnalyzer\Utils\Const\{
@@ -132,13 +135,14 @@ class InvokeInstanceMethodAnalyzerHandler extends BaseHandler implements Handler
 
         $typeHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::TYPE_USAGE->value] 
             ?? throw new Exception('TYPE_USAGE handler not available');
+        if (!$typeHandler instanceof SharedTypeHandler) {
+            $typeHandler = new SharedTypeHandler();
+        }
 
         /** @var UnifiedGraftModel $typeResult */
-        $typeResult = $typeHandler->generateUnifiedGraftModel(
-            $returnType ?? (object)['type' => Types::MIXED],
-            $command,
-            $handlers
-        );
+        $typeResult = $returnType === null
+            ? $typeHandler->buildMixedTypeUsage($handlers)
+            : $typeHandler->generateUnifiedGraftModel($returnType, $command, $handlers);
 
         return $command->addArgToPayload($typeResult);
     }

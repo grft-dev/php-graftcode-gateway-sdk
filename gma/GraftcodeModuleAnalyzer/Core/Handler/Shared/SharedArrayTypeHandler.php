@@ -63,7 +63,7 @@ final class SharedArrayTypeHandler extends SharedTypeHandler
                     $resolvedElementType,
                     IsNullable::FALSE->value,
                     $handlers
-                )->getPayload()[0];
+                )->getPayloadByIndex(0);
             }
 
             // TYPE_USAGE_ARRAY payload: ENUM:IS_NULLABLE, INT:ARRAY_DIMENSION, <TYPE_USAGE_NODE>
@@ -86,45 +86,70 @@ final class SharedArrayTypeHandler extends SharedTypeHandler
     }
 
     /**
-     * Calculates array dimension by counting [] brackets in type name.
+     * Counts only trailing {@code []} suffixes (PHPDoc {@code array<string[]>[]} keeps inner brackets).
      */
     private function calculateArrayDimension(string $typeName): int
     {
-        // Count occurrences of [] pattern
-        $dimension = 0;
-        $remaining = $typeName;
-        
-        while (preg_match('/\[]/', $remaining)) {
-            $dimension++;
-            $remaining = preg_replace('/\[]/', '', $remaining, 1);
-        }
-        
-        // If no brackets found but type is 'array', assume dimension 1
-        if ($dimension === 0 && (strtolower($typeName) === TYPES::ARRAY || str_contains($typeName, TYPES::ARRAY))) {
+        [, $dimension] = $this->splitTrailingArraySuffixes($typeName);
+
+        if ($dimension === 0 && strtolower(trim($typeName)) === Types::ARRAY) {
             return 1;
         }
-        
+
         return $dimension;
     }
 
     /**
-     * Extracts the element type from array type name (removes [] brackets).
+     * Element type before trailing {@code []} suffixes (generics may contain their own {@code []}).
      */
     private function extractElementType(string $typeName): string
     {
-        // Remove all [] brackets
-        $elementType = preg_replace('/\[]/', '', $typeName);
-        
-        // If nothing left or just 'array', default to 'mixed'
-        if (empty($elementType) || strtolower($elementType) === TYPES::ARRAY) {
+        [$elementType, $dimension] = $this->splitTrailingArraySuffixes($typeName);
+
+        if ($dimension === 0 && strtolower(trim($typeName)) === Types::ARRAY) {
             return Types::MIXED;
         }
-        
+
+        if ($elementType === '' || strtolower($elementType) === Types::ARRAY) {
+            return Types::MIXED;
+        }
+
         return $elementType;
+    }
+
+    /**
+     * @return array{0: string, 1: int} Base type name and trailing dimension count.
+     */
+    private function splitTrailingArraySuffixes(string $typeName): array
+    {
+        $dimension = 0;
+        $base = rtrim($typeName);
+        $base = rtrim(preg_replace('/\|\s*' . preg_quote(Types::NULL, '/') . '$/i', '', $base) ?? $base);
+        $base = ltrim(preg_replace('/^' . preg_quote(Types::NULL, '/') . '\s*\|\s*/i', '', $base) ?? $base);
+
+        while (str_ends_with($base, Chars::EMPTY_ARRAY)) {
+            $dimension++;
+            $base = substr($base, 0, -strlen(Chars::EMPTY_ARRAY));
+        }
+
+        return [$base, $dimension];
     }
 
     private function resolveElementType(string $typeName, Handlers $handlers): string
     {
+        if ($handlers->LIST_ARRAY_ELEMENT_TYPE_NAME !== '') {
+            $elementType = $handlers->LIST_ARRAY_ELEMENT_TYPE_NAME;
+            $handlers->LIST_ARRAY_ELEMENT_TYPE_NAME = '';
+
+            return TypeNameResolver::resolveRelativeTypeName($elementType, $handlers);
+        }
+
+        if ($handlers->LIST_ARRAY_ELEMENT_TYPE_STACK !== []) {
+            $elementType = array_shift($handlers->LIST_ARRAY_ELEMENT_TYPE_STACK);
+
+            return TypeNameResolver::resolveRelativeTypeName($elementType, $handlers);
+        }
+
         $elementType = $this->extractElementType($typeName);
 
         if ($elementType !== Types::MIXED) {
@@ -176,7 +201,7 @@ final class SharedArrayTypeHandler extends SharedTypeHandler
         if (
             $elementTypeName === Types::ARRAY
             || strtolower($elementTypeName) === Types::ARRAY
-            || str_contains($elementTypeName, Chars::EMPTY_ARRAY)
+            || $this->isBracketArrayTypeNotation($elementTypeName)
         ) {
             return $this->dispatchElementTypeHandler(
                 UnifiedGraftModelType::TYPE_USAGE_ARRAY,
@@ -193,6 +218,15 @@ final class SharedArrayTypeHandler extends SharedTypeHandler
         ) {
             return $this->dispatchElementTypeHandler(
                 UnifiedGraftModelType::TYPE_USAGE_GENERIC_ALIAS,
+                $elementTypeObject,
+                $parentCommand,
+                $handlers
+            );
+        }
+
+        if (str_contains($elementTypeName, '<')) {
+            return $this->dispatchElementTypeHandler(
+                UnifiedGraftModelType::TYPE_USAGE_GENERIC,
                 $elementTypeObject,
                 $parentCommand,
                 $handlers
@@ -224,18 +258,5 @@ final class SharedArrayTypeHandler extends SharedTypeHandler
         $generated = $handler->generateUnifiedGraftModel($elementTypeObject, $parentCommand, $handlers);
 
         return $this->unwrapTypeUsageWrapper($generated);
-    }
-
-    private function unwrapTypeUsageWrapper(UnifiedGraftModel $model): UnifiedGraftModel
-    {
-        if (
-            $model->getUnifiedGraftModelType() === UnifiedGraftModelType::TYPE_USAGE
-            && count($model->getPayload()) === 1
-            && $model->getPayload()[0] instanceof UnifiedGraftModel
-        ) {
-            return $model->getPayload()[0];
-        }
-
-        return $model;
     }
 }

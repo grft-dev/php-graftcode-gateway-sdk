@@ -1,13 +1,13 @@
 {
   "name": "graftcode/graftcode-gateway-sdk",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "This package provides SDK for Graftcode Gateway",
   "type": "library",
   "license": "MIT",
   "require": {
     "php": "^7.4 || ^8.0",
     "ext-ffi": "*",
-    "graftcode/hypertube-php-sdk": "3.2.1"
+    "graftcode/hypertube-php-sdk": "3.2.2"
   },
   "autoload": {
     "psr-4": {

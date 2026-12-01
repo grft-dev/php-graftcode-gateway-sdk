@@ -15,6 +15,7 @@ final readonly class AnalyzeLocalRequest
         public string $sourcePath,
         public string $typeFilter = '',
         public string $methodFilter = '',
+        public bool $disableLogging = false,
     ) {
         if ($sourcePath === '') {
             throw new InvalidArgumentException('sourcePath is required');

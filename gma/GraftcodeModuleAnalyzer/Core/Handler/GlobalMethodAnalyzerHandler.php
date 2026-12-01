@@ -10,7 +10,6 @@ use GraftcodeModuleAnalyzer\Core\Handler\Shared\{
     SharedMethodCompletionAnalyzerHandler,
     SharedTypeHandler
 };
-use GraftcodeModuleAnalyzer\Utils\Const\Types;
 use GraftcodeProtocol\{
     Enums\ModifierType,
     Enums\RuntimeName,
@@ -49,32 +48,27 @@ final class GlobalMethodAnalyzerHandler extends BaseHandler implements HandlersI
             );
 
             // GLOBAL_METHOD payload structure: STRING:NAME, TYPE_USAGE, ENUM:MODIFIER, PARAMETERS_ARRAY
-            // Add method name
             $globalMethodCommand = $globalMethodCommand->addArgToPayload(
                 $handlers->SHARED_HANDLER[UnifiedGraftModelType::METHOD_NAME->value]
                     ->generateUnifiedGraftModel($functionName, $globalMethodCommand, $handlers)
             );
 
-            // Add return type (TYPE_USAGE)
-            $returnType = $this->getReturnType($handlers);
-            $globalMethodCommand = $globalMethodCommand->addArgToPayload($returnType);
+            $reflection = $this->reflectGlobalFunction($functionName);
 
-            // Add modifier (default to PUBLIC for global functions)
+            $globalMethodCommand = $globalMethodCommand->addArgToPayload(
+                $this->resolveReturnTypeUsage($handlers, $globalMethodCommand, $reflection)
+            );
+
             $globalMethodCommand = $globalMethodCommand->addArgToPayload(ModifierType::PUBLIC->value);
 
-            // Add parameters array
-            if (!empty($parameters)) {
-                $parametersArray = $this->buildParametersArray($parameters, $handlers, $globalMethodCommand);
-                $globalMethodCommand = $globalMethodCommand->addArgToPayload($parametersArray);
-            } else {
-                $emptyParametersArray = new UnifiedGraftModel(
-                    RuntimeName::PHP,
-                    UnifiedGraftModelType::PARAMETERS_ARRAY
-                );
-                $globalMethodCommand = $globalMethodCommand->addArgToPayload($emptyParametersArray);
-            }
+            $parametersArray = $this->resolveParametersArray(
+                $parameters,
+                $handlers,
+                $globalMethodCommand,
+                $reflection
+            );
+            $globalMethodCommand = $globalMethodCommand->addArgToPayload($parametersArray);
 
-            $reflection = $this->reflectGlobalFunction($functionName);
             if ($reflection !== null) {
                 $globalMethodCommand = SharedMethodCompletionAnalyzerHandler::appendToPayloadIfNeeded(
                     $reflection,
@@ -104,11 +98,41 @@ final class GlobalMethodAnalyzerHandler extends BaseHandler implements HandlersI
         }
     }
 
-    private function buildParametersArray(
+    /**
+     * @param list<string> $parameters
+     *
+     * @throws Exception
+     */
+    private function resolveParametersArray(
         array $parameters,
         Handlers $handlers,
-        UnifiedGraftModel $parentCommand //@TODO Check why param $parentCommand is not use
+        UnifiedGraftModel $parentCommand,
+        ?ReflectionFunction $reflection
     ): UnifiedGraftModel {
+        if ($reflection !== null) {
+            return $handlers->SHARED_HANDLER[UnifiedGraftModelType::PARAMETERS_ARRAY->value]
+                ->generateUnifiedGraftModel($reflection, $parentCommand, $handlers);
+        }
+
+        if ($parameters === []) {
+            return new UnifiedGraftModel(
+                RuntimeName::PHP,
+                UnifiedGraftModelType::PARAMETERS_ARRAY
+            );
+        }
+
+        return $this->buildParametersArray($parameters, $handlers);
+    }
+
+    /**
+     * Fallback when the global function is not reflectable: PARAMETER payload is TYPE_USAGE, STRING:NAME.
+     *
+     * @param list<string> $parameters
+     *
+     * @throws Exception
+     */
+    private function buildParametersArray(array $parameters, Handlers $handlers): UnifiedGraftModel
+    {
         $parametersArray = new UnifiedGraftModel(
             RuntimeName::PHP,
             UnifiedGraftModelType::PARAMETERS_ARRAY
@@ -120,14 +144,8 @@ final class GlobalMethodAnalyzerHandler extends BaseHandler implements HandlersI
                 UnifiedGraftModelType::PARAMETER,
             );
 
-            $parameter = $parameter->addArgToPayload(
-                $handlers->SHARED_HANDLER[UnifiedGraftModelType::ARGUMENT_NAME->value]
-                    ->generateUnifiedGraftModel($paramName, $parameter, $handlers)
-            );
-
-            // Add parameter type (default to mixed)
-            $paramType = $this->getParameterType($handlers);
-            $parameter = $parameter->addArgToPayload($paramType);
+            $parameter = $parameter->addArgToPayload($this->getParameterType($handlers));
+            $parameter = $parameter->addArgToPayload($paramName);
 
             $parametersArray = $parametersArray->addArgToPayload($parameter);
         }
@@ -138,9 +156,27 @@ final class GlobalMethodAnalyzerHandler extends BaseHandler implements HandlersI
     /**
      * @throws Exception
      */
-    private function getReturnType(Handlers $handlers): UnifiedGraftModel
-    {
-        return $this->createMixedTypeUsage($handlers);
+    private function resolveReturnTypeUsage(
+        Handlers $handlers,
+        UnifiedGraftModel $parentCommand,
+        ?ReflectionFunction $reflection
+    ): UnifiedGraftModel {
+        if ($reflection === null) {
+            return $this->mixedTypeUsage($handlers);
+        }
+
+        $returnType = $reflection->getReturnType();
+        if ($returnType === null) {
+            return $this->mixedTypeUsage($handlers);
+        }
+
+        $typeHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::TYPE_USAGE->value];
+
+        return $typeHandler->generateUnifiedGraftModel(
+            $returnType,
+            $parentCommand,
+            $handlers
+        );
     }
 
     /**
@@ -148,7 +184,7 @@ final class GlobalMethodAnalyzerHandler extends BaseHandler implements HandlersI
      */
     private function getParameterType(Handlers $handlers): UnifiedGraftModel
     {
-        return $this->createMixedTypeUsage($handlers);
+        return $this->mixedTypeUsage($handlers);
     }
 
     /**
@@ -175,8 +211,14 @@ final class GlobalMethodAnalyzerHandler extends BaseHandler implements HandlersI
     /**
      * @throws Exception
      */
-    private function createMixedTypeUsage(Handlers $handlers): UnifiedGraftModel
+    private function mixedTypeUsage(Handlers $handlers): UnifiedGraftModel
     {
-        return new SharedTypeHandler()->buildPrimitiveTypeUsage(Types::MIXED, 0, $handlers);
+        $typeHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::TYPE_USAGE->value];
+        if (!$typeHandler instanceof SharedTypeHandler) {
+            $typeHandler = new SharedTypeHandler();
+        }
+
+        /** @var UnifiedGraftModel */
+        return $typeHandler->buildMixedTypeUsage($handlers);
     }
 }

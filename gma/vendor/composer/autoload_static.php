@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitb2b47e52d932f53d239b75b72a123fc8
+class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
 {
     public static $files = array (
         '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -161,11 +161,15 @@ class ComposerStaticInitb2b47e52d932f53d239b75b72a123fc8
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedParametersArrayHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedParametersArrayHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedPrimitiveTypeHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedPrimitiveTypeHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedTypeHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedTypeHandler.php',
+        'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedUnionTypeHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedUnionTypeHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedVoidTypeHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedVoidTypeHandler.php',
+        'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\UnionTypeAnalyzeInput' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/UnionTypeAnalyzeInput.php',
         'GraftcodeModuleAnalyzer\\Core\\Statistics\\UgmHostedLibraryStatisticsBuilder' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Statistics/UgmHostedLibraryStatisticsBuilder.php',
         'GraftcodeModuleAnalyzer\\Facade\\ModuleAnalyzerService' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Facade/ModuleAnalyzerService.php',
         'GraftcodeModuleAnalyzer\\Models\\AnalyzeLocalRequest' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Models/AnalyzeLocalRequest.php',
         'GraftcodeModuleAnalyzer\\Models\\AnalyzePackageRequest' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Models/AnalyzePackageRequest.php',
+        'GraftcodeModuleAnalyzer\\Utils\\AnalysisLoggingScope' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/AnalysisLoggingScope.php',
+        'GraftcodeModuleAnalyzer\\Utils\\AnalysisWorkspace' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/AnalysisWorkspace.php',
         'GraftcodeModuleAnalyzer\\Utils\\AnalyzedObjectUtils' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/AnalyzedObjectUtils.php',
         'GraftcodeModuleAnalyzer\\Utils\\AnalyzerConfig' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/AnalyzerConfig.php',
         'GraftcodeModuleAnalyzer\\Utils\\AnalyzerPackageVersion' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/AnalyzerPackageVersion.php',
@@ -202,14 +206,20 @@ class ComposerStaticInitb2b47e52d932f53d239b75b72a123fc8
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\LocalAnalysisFailedException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/LocalAnalysisFailedException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\MissingComposerVersionException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/MissingComposerVersionException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\UnserializeSingletonException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/UnserializeSingletonException.php',
+        'GraftcodeModuleAnalyzer\\Utils\\Exception\\Zip\\ZipArchiveEntryRejectedException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/Zip/ZipArchiveEntryRejectedException.php',
+        'GraftcodeModuleAnalyzer\\Utils\\Exception\\Zip\\ZipArchiveExtractionException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/Zip/ZipArchiveExtractionException.php',
+        'GraftcodeModuleAnalyzer\\Utils\\Exception\\Zip\\ZipArchiveLimitExceededException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/Zip/ZipArchiveLimitExceededException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\Zip\\ZipFileNotFoundInPathException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/Zip/ZipFileNotFoundInPathException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\Zip\\ZipFileOpenException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/Zip/ZipFileOpenException.php',
+        'GraftcodeModuleAnalyzer\\Utils\\GraftCodeLoggerGma' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/GraftCodeLoggerGma.php',
         'GraftcodeModuleAnalyzer\\Utils\\InterfaceAnalyzer' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/InterfaceAnalyzer.php',
         'GraftcodeModuleAnalyzer\\Utils\\Logger\\LoggerFactory' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Logger/LoggerFactory.php',
         'GraftcodeModuleAnalyzer\\Utils\\Logger\\LoggerManager' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Logger/LoggerManager.php',
         'GraftcodeModuleAnalyzer\\Utils\\Logger\\LoggerUtils' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Logger/LoggerUtils.php',
+        'GraftcodeModuleAnalyzer\\Utils\\Logger\\ScopedLogger' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Logger/ScopedLogger.php',
         'GraftcodeModuleAnalyzer\\Utils\\MethodCompletionAnalyzerHelper' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/MethodCompletionAnalyzerHelper.php',
         'GraftcodeModuleAnalyzer\\Utils\\PackageAutoloader' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/PackageAutoloader.php',
+        'GraftcodeModuleAnalyzer\\Utils\\SecureZipExtractor' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/SecureZipExtractor.php',
         'GraftcodeModuleAnalyzer\\Utils\\Storage\\StorageManger' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Storage/StorageManger.php',
         'GraftcodeModuleAnalyzer\\Utils\\TypeAssemblyResolver' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/TypeAssemblyResolver.php',
         'GraftcodeModuleAnalyzer\\Utils\\TypeNameResolver' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/TypeNameResolver.php',
@@ -687,9 +697,9 @@ class ComposerStaticInitb2b47e52d932f53d239b75b72a123fc8
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitb2b47e52d932f53d239b75b72a123fc8::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitb2b47e52d932f53d239b75b72a123fc8::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitb2b47e52d932f53d239b75b72a123fc8::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInite163b43bdc22734cd186366d5f8881a5::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInite163b43bdc22734cd186366d5f8881a5::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInite163b43bdc22734cd186366d5f8881a5::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace GraftcodeModuleAnalyzer\Core\Handler;
 
 use Exception;
-use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedCommentDocHandler;
-use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedMethodCompletionAnalyzerHandler;
+use GraftcodeModuleAnalyzer\Core\Handler\Shared\{
+    SharedCommentDocHandler,
+    SharedMethodCompletionAnalyzerHandler,
+    SharedTypeHandler
+};
 use GraftcodeModuleAnalyzer\Utils\{
     Const\CustomTypes,
     Const\Types,
@@ -168,16 +171,17 @@ class InvokeStaticMethodAnalyzerHandler extends BaseHandler implements HandlersI
             ]
         );
 
-       /** @var HandlersInterface $typeHandler */
+       /** @var SharedTypeHandler $typeHandler */
         $typeHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::TYPE_USAGE->value];
+        if (!$typeHandler instanceof SharedTypeHandler) {
+            $typeHandler = new SharedTypeHandler();
+        }
 
-        return $command->addArgToPayload(
-            $typeHandler->generateUnifiedGraftModel(
-                $returnType ?? (object)['type' => Types::MIXED],
-                $command,
-                $handlers
-            )
-        );
+        $returnTypeUsage = $returnType === null
+            ? $typeHandler->buildMixedTypeUsage($handlers)
+            : $typeHandler->generateUnifiedGraftModel($returnType, $command, $handlers);
+
+        return $command->addArgToPayload($returnTypeUsage);
     }
 
     private function addModifiersToPayload(

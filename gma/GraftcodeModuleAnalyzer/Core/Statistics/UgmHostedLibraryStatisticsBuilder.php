@@ -29,10 +29,9 @@ final class UgmHostedLibraryStatisticsBuilder
 
         $libraryNamespace = '';
         $libraryName = '';
-        if ($ugm->getUnifiedGraftModelType() === UnifiedGraftModelType::LIBRARY && count($ugm->getPayload()) >= 2) {
-            $payload = $ugm->getPayload();
-            $libraryNamespace = (string) ($payload[0] ?? '');
-            $libraryName = (string) ($payload[1] ?? '');
+        if ($ugm->getUnifiedGraftModelType() === UnifiedGraftModelType::LIBRARY && $ugm->getPayloadSize() >= 2) {
+            $libraryNamespace = (string) ($ugm->getPayloadByIndex(0) ?? '');
+            $libraryName = (string) ($ugm->getPayloadByIndex(1) ?? '');
         }
 
         return new HostedLibraryStatisticsModel(

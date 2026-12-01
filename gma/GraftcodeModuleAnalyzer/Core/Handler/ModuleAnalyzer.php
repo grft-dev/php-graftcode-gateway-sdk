@@ -12,6 +12,7 @@ use GraftcodeModuleAnalyzer\Core\Analysis\{
     AnalysisEngineInterface
 };
 use GraftcodeModuleAnalyzer\Utils\{
+    AnalysisWorkspace,
     ComposerLibraryMetadataFactory,
     Const\Chars,
     Const\SpecialChars,
@@ -30,6 +31,7 @@ use GraftcodeStorage\Utils\Enum\StorageType;
 use Throwable;
 use function basename;
 use function copy;
+use function hash;
 use function dirname;
 use function file_exists;
 use function is_dir;
@@ -39,7 +41,6 @@ use function sprintf;
 use function str_contains;
 use function str_starts_with;
 use function strtoupper;
-use function sys_get_temp_dir;
 
 final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
 {
@@ -47,7 +48,6 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
     private LoggerInterface $logger;
     private StorageInterface $storage;
     private AnalysisEngineInterface $analysisEngine;
-    private string $localTempDir;
 
     /**
      * @throws Throwable
@@ -58,11 +58,6 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
         $this->logger = $this->loggerClient->getLogger();
         $this->storage = new StorageManger()->storage;
         $this->analysisEngine = new AnalysisEngine();
-        $this->localTempDir = sys_get_temp_dir();
-
-        if (false === is_dir($this->localTempDir)) {
-            mkdir($this->localTempDir, 0755, true);
-        }
 
         $this->logger->trackInfo('PHP ModuleAnalyzer initialized');
     }
@@ -77,10 +72,13 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
         string $parentTraceId = CHARS::EMPTY,
         array $dependencies = [],
     ): array {
-        $operation = $this->loggerClient->startOperation($traceId, $parentTraceId, __FUNCTION__);
+        $runWorkspace = AnalysisWorkspace::createRunDirectory();
+        $operation = null;
         $outcome = OperationOutcome::Success;
 
         try {
+            $operation = $this->loggerClient->startOperation($traceId, $parentTraceId, __FUNCTION__);
+
             $this->logger->trackInfo(
                 sprintf(
                     'Starting PHP module analysis for container=%s, blob=%s',
@@ -93,7 +91,7 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
                 ],
             );
 
-            $localInputPath = $this->prepareInputFile($containerName, $inputBlobName);
+            $localInputPath = $this->prepareInputFile($containerName, $inputBlobName, $runWorkspace);
 
             if (false === empty($dependencies)) {
                 $this->downloadAndPrepareDependencies($dependencies, $localInputPath);
@@ -121,8 +119,13 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
 
             throw new AnalysisFailedException($e->getMessage(), $e);
         } finally {
-            $this->analysisEngine->cleanupDirectory($this->localTempDir);
-            $operation->close($outcome->isSuccess(), $outcome->value);
+            try {
+                if ($operation !== null) {
+                    $operation->close($outcome->isSuccess(), $outcome->value);
+                }
+            } finally {
+                $this->analysisEngine->cleanupDirectory($runWorkspace);
+            }
         }
     }
 
@@ -237,14 +240,21 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
     /**
      * @throws Exception
      */
-    private function prepareInputFile(string $containerName, string $inputBlobName): string
-    {
+    private function prepareInputFile(
+        string $containerName,
+        string $inputBlobName,
+        string $runWorkspace,
+    ): string {
         $storageType = strtoupper($_ENV[StorageType::STORAGE_TYPE->name] ?? StorageType::AZURE->name);
         $isLocalStorage = $storageType === StorageType::LOCAL->name;
 
-        $localInputPath = $this->getLocalInputPath($containerName, $inputBlobName, $isLocalStorage);
+        $localInputPath = $this->getLocalInputPath($inputBlobName, $runWorkspace);
 
-        $this->verifyAndDownloadFileIfExist($inputBlobName, $localInputPath, $isLocalStorage);
+        $sourceOrBlobPath = $isLocalStorage
+            ? $this->resolveLocalSourcePath($containerName, $inputBlobName)
+            : $inputBlobName;
+
+        $this->verifyAndDownloadFileIfExist($sourceOrBlobPath, $localInputPath, $isLocalStorage);
 
         if ($this->analysisEngine->isNotZipFile($localInputPath)) {
             throw new ZipFileNotFoundInPathException($localInputPath);
@@ -257,42 +267,50 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
         return $projectRoot;
     }
 
-    private function getLocalInputPath(string $containerName, string $inputBlobName, bool $isLocalStorage): string
+    private function getLocalInputPath(string $inputBlobName, string $runWorkspace): string
     {
-        if (false === $isLocalStorage) {
-            return $this->localTempDir . DIRECTORY_SEPARATOR . basename($inputBlobName);
-        }
+        $archiveFileName = basename(str_replace('\\', '/', $inputBlobName));
 
+        return $runWorkspace . DIRECTORY_SEPARATOR . $archiveFileName;
+    }
+
+    private function resolveLocalSourcePath(string $containerName, string $inputBlobName): string
+    {
         if (str_starts_with($inputBlobName, SpecialChars::SLASH) || str_contains($inputBlobName, SpecialChars::COLON)) {
             $this->logger->trackInfo('Using absolute local path: {path}', ['path' => $inputBlobName]);
 
             return $inputBlobName;
         }
 
-        $localInputPath = $containerName . DIRECTORY_SEPARATOR . $inputBlobName;
-        $this->logger->trackInfo('Local storage detected, using path: {path}', ['path' => $localInputPath]);
+        $sourcePath = $containerName . DIRECTORY_SEPARATOR . $inputBlobName;
+        $this->logger->trackInfo('Local storage detected, using path: {path}', ['path' => $sourcePath]);
 
-        return $localInputPath;
+        return $sourcePath;
     }
 
     /**
      * @throws Exception
      */
     private function verifyAndDownloadFileIfExist(
-        string $inputBlobName,
+        string $sourceOrBlobPath,
         string $localInputPath,
         bool $isLocalStorage,
     ): void {
         if (false === $isLocalStorage) {
-            $this->storage->downloadBlob($localInputPath, $inputBlobName);
+            $this->storage->downloadBlob($localInputPath, $sourceOrBlobPath);
             $this->logger->trackInfo('File downloaded successfully to {path}', ['path' => $localInputPath]);
 
             return;
         }
 
-        if (false === file_exists($localInputPath)) {
-            throw new LocalFileNotFoundException($localInputPath);
+        if (false === file_exists($sourceOrBlobPath)) {
+            throw new LocalFileNotFoundException($sourceOrBlobPath);
         }
+
+        if ($sourceOrBlobPath !== $localInputPath && false === copy($sourceOrBlobPath, $localInputPath)) {
+            throw new DependencyCopyFailedException($sourceOrBlobPath, $localInputPath);
+        }
+
         $this->logger->trackInfo('Using local file: {path}', ['path' => $localInputPath]);
     }
 
@@ -306,11 +324,13 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
         $dependencyPath = dirname($localPath) . DIRECTORY_SEPARATOR . 'dependencies';
 
         if (!is_dir($dependencyPath)) {
-            mkdir($dependencyPath, 0755, true);
+            mkdir($dependencyPath, 0700, true);
         }
 
         foreach ($dependencies as $dependency) {
-            $localDependencyPath = $dependencyPath . DIRECTORY_SEPARATOR . basename($dependency);
+            $localDependencyPath = $dependencyPath
+                . DIRECTORY_SEPARATOR
+                . $this->localDependencyArtifactName($dependency);
 
             $this->downloadDependency($dependency, $localDependencyPath);
 
@@ -331,6 +351,14 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
     /**
      * @throws Exception
      */
+    private function localDependencyArtifactName(string $dependencyBlobPath): string
+    {
+        $baseName = basename(str_replace('\\', '/', $dependencyBlobPath));
+        $suffix = substr(hash('sha256', $dependencyBlobPath), 0, 12);
+
+        return $suffix . '-' . $baseName;
+    }
+
     private function downloadDependency(string $dependency, string $localDependencyPath): void
     {
         if ($this->isLocalDependencyPath($dependency)) {

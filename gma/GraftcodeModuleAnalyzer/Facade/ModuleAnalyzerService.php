@@ -72,8 +72,10 @@ final readonly class ModuleAnalyzerService
      * @return array<int>
      * @throws Exception
      */
-    public static function analyzeLocalRuntime(string $typeNames, string $methodFilter = ''): array
-    {
+    public static function analyzeLocalRuntime(
+        string $typeNames,
+        string $methodFilter = '',
+    ): array {
         return new ModuleAnalyzerLocal()->analyzeLocalRuntime($typeNames, $methodFilter);
     }
 
@@ -83,7 +85,7 @@ final readonly class ModuleAnalyzerService
      */
     public static function analyzeLocalWithRequest(AnalyzeLocalRequest $request): array
     {
-        return self::analyzeLocal(
+        return new ModuleAnalyzerLocal($request->disableLogging)->analyzeLocal(
             $request->sourcePath,
             $request->typeFilter,
             $request->methodFilter,

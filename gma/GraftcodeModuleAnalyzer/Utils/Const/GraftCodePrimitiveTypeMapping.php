@@ -12,23 +12,32 @@ final readonly class GraftCodePrimitiveTypeMapping
     public const int INTEGER = GraftCodePrimitiveType::INTEGER->value;
     public const int BOOLEAN = GraftCodePrimitiveType::BOOLEAN->value;
     public const int FLOAT = GraftCodePrimitiveType::FLOAT->value;
-    public const int DOUBLE = GraftCodePrimitiveType::DOUBLE->value;
-    public const int NULL = GraftCodePrimitiveType::NULL->value;
-    public const int RESOURCE = GraftCodePrimitiveType::BYTE->value;
+    /** PHP {@code double} alias uses FLOAT for cross-runtime GCG surface. */
+    public const int DOUBLE = GraftCodePrimitiveType::FLOAT->value;
+    /** Standalone {@code null} type → UNKNOWN (protocol NULL primitive deprecated in TYPE_USAGE). */
+    public const int NULL = GraftCodePrimitiveType::UNKNOWN->value;
+    public const int RESOURCE = GraftCodePrimitiveType::UNKNOWN->value;
     public const int CHAR = GraftCodePrimitiveType::CHAR->value;
     public const int LONG = GraftCodePrimitiveType::LONG->value;
-    public const int ARRAY = GraftCodePrimitiveType::GRAFT_MODEL->value;
-    public const int OBJECT = GraftCodePrimitiveType::GRAFT_MODEL->value;
-    public const int CALLABLE = GraftCodePrimitiveType::GRAFT_MODEL->value;
-    public const int ITERABLE = GraftCodePrimitiveType::GRAFT_MODEL->value;
-    public const int SELF = GraftCodePrimitiveType::GRAFT_MODEL->value;
+    /** Cross-runtime: bare {@code array} is emitted as TYPE_USAGE_ARRAY, not GRAFT_MODEL. */
+    public const int ARRAY = GraftCodePrimitiveType::UNKNOWN->value;
+    /** User-defined class / enum reference in UGM. */
+    public const int GRAFT_TYPE = GraftCodePrimitiveType::GRAFT_MODEL->value;
+    /** PHP {@code object} builtin maps to UNKNOWN; do not use for class references (use GRAFT_TYPE). */
+    public const int OBJECT = GraftCodePrimitiveType::UNKNOWN->value;
+    public const int CALLABLE = GraftCodePrimitiveType::DELEGATE->value;
+    public const int ITERABLE = GraftCodePrimitiveType::UNKNOWN->value;
+    /** Literal {@code self} before FQCN resolve; resolved class uses GRAFT_TYPE. */
+    public const int SELF = GraftCodePrimitiveType::UNKNOWN->value;
     public const int MIXED = GraftCodePrimitiveType::UNKNOWN->value;
-    public const int NEVER = GraftCodePrimitiveType::GRAFT_MODEL->value;
-    public const int PARENT = GraftCodePrimitiveType::GRAFT_MODEL->value;
-    public const int STATIC = GraftCodePrimitiveType::GRAFT_MODEL->value;
+    public const int NEVER = GraftCodePrimitiveType::UNKNOWN->value;
+    public const int PARENT = GraftCodePrimitiveType::UNKNOWN->value;
+    /** Literal {@code static} before FQCN resolve; resolved class uses GRAFT_TYPE. */
+    public const int STATIC = GraftCodePrimitiveType::UNKNOWN->value;
     public const int UNSIGNED_INTEGER = GraftCodePrimitiveType::UNSIGNED_INTEGER->value;
     public const int UNSIGNED_LONG_LONG = GraftCodePrimitiveType::UNSIGNED_LONG_LONG->value;
     public const int CLOSURE = GraftCodePrimitiveType::DELEGATE->value;
+    public const int UNKNOWN = GraftCodePrimitiveType::UNKNOWN->value;
 
     public static function fromString(string $type): ?int
     {
@@ -43,7 +52,7 @@ final readonly class GraftCodePrimitiveTypeMapping
             'char' => self::CHAR,
             'long' => self::LONG,
             Types::ARRAY => self::ARRAY,
-            'object' => self::OBJECT,
+            'object' => self::UNKNOWN,
             Types::CALLABLE => self::CALLABLE,
             'iterable' => self::ITERABLE,
             Types::SELF => self::SELF,
@@ -51,9 +60,11 @@ final readonly class GraftCodePrimitiveTypeMapping
             'never' => self::NEVER,
             Types::PARENT => self::PARENT,
             Types::STATIC => self::STATIC,
+            'true', 'false' => self::BOOLEAN,
             'unsigned_integer' => self::UNSIGNED_INTEGER,
             'unsigned_long_long' => self::UNSIGNED_LONG_LONG,
             Types::CLOSURE => self::CLOSURE,
+            Types::ITERATOR, Types::GENERATOR => self::UNKNOWN,
             default => null,
         };
     }

@@ -217,7 +217,7 @@ final class GetInstanceFieldAnalyzerHandler extends BaseHandler implements Handl
     {
         $typeName = $type->getName();
 
-        if (class_exists($typeName)) {
+        if (class_exists($typeName, false)) {
             $reflectionClass = new ReflectionClass($typeName);
             if ($reflectionClass->hasMethod('getGenericArguments')) {
                 $typeName = $this->extractGenericTypeName($typeName);

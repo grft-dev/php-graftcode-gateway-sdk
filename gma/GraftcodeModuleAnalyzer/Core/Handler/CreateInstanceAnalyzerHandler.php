@@ -120,22 +120,14 @@ final class CreateInstanceAnalyzerHandler extends BaseHandler implements Handler
         try {
             $this->logger->trackVerbose('Adding class name to payload from parent command');
 
-            // Extract class name from parent command payload
-            $parentPayload = $parentCommand->getPayload();
-            $classNameData = $parentPayload[1] ?? $parentPayload[0] ?? CustomTypes::UNKNOWN_CLASS;
-
-            // Extract string from class name data (it might be an object with className property)
-            $className = match (true) {
-                is_string($classNameData) => $classNameData,
-                is_object($classNameData) && property_exists($classNameData, 'className') => $classNameData->className,
-                default => CustomTypes::UNKNOWN_CLASS
-            };
+            // TYPE_DEF payload [1] = TYPENAME (JVM / .NET / Node GMA)
+            $classNameData = $parentCommand->getPayloadByIndex(1);
 
             /** @var HandlersInterface $classNameHandler */
             $classNameHandler = $handlers->SHARED_HANDLER[UnifiedGraftModelType::CLASS_NAME->value];
 
             return $command->addArgToPayload(
-                $classNameHandler->generateUnifiedGraftModel($className, $command, $handlers)
+                $classNameHandler->generateUnifiedGraftModel($classNameData, $command, $handlers)
             );
         } catch (Throwable $e) {
             $this->logger->trackException($e, [

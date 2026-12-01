@@ -22,6 +22,7 @@ use GraftcodeModuleAnalyzer\Core\Handler\Shared\{
     SharedGenericTypeHandler,
     SharedGenericAliasTypeHandler,
     SharedVoidTypeHandler,
+    SharedUnionTypeHandler,
 };
 use GraftcodeModuleAnalyzer\Core\Handler\Shared\CommentDoc\Sections\{
     CommentDeprecatedSectionHandler,
@@ -74,6 +75,16 @@ final class Handlers
     /** Parameter name when analyzing a method parameter type from PHPDoc. */
     public string $CURRENT_REFLECTION_PARAMETER_NAME = '';
 
+    /** PHPDoc list<T> flatten: element type T when it differs from bracket suffix parse (e.g. ?string in list<?string>). */
+    public string $LIST_ARRAY_ELEMENT_TYPE_NAME = '';
+
+    /**
+     * Deeper list layers: FIFO overrides consumed by nested TYPE_USAGE_ARRAY (e.g. list<list<?string>>).
+     *
+     * @var list<string>
+     */
+    public array $LIST_ARRAY_ELEMENT_TYPE_STACK = [];
+
     public function __construct()
     {
         $this->ANALYZER_HANDLER = [
@@ -107,6 +118,7 @@ final class Handlers
             UnifiedGraftModelType::TYPE_USAGE_GENERIC->value => new SharedGenericTypeHandler(),
             UnifiedGraftModelType::TYPE_USAGE_GENERIC_ALIAS->value => new SharedGenericAliasTypeHandler(),
             UnifiedGraftModelType::TYPE_USAGE_VOID->value => new SharedVoidTypeHandler(),
+            UnifiedGraftModelType::TYPE_USAGE_UNION->value => new SharedUnionTypeHandler(),
             // CommentDoc (UGM v1.4.0) - structured documentation comments.
             UnifiedGraftModelType::COMMENT_DOC->value => new SharedCommentDocHandler(),
         ];
