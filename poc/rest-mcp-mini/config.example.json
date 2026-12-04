@@ -1,0 +1,11 @@
+[
+  "D:\\GRAFTCODE\\GraftingAgent\\graftcode-gateway\\testResources\\net-dll\\Calculator.dll",
+  "--runtime",
+  "netcore",
+  "--GSMU",
+  "0",
+  "--GV",
+  "0",
+  "--verbosity",
+  "warning"
+]

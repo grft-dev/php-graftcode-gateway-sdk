@@ -1,0 +1,28 @@
+{
+  "name": "graftcode/mcp-request-poc",
+  "description": "Minimal HTTP passthrough demo for Graftcode Gateway MCP request-host mode",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": "^8.0",
+    "ext-ffi": "*",
+    "graftcode/graftcode-gateway-sdk": "@dev"
+  },
+  "repositories": [
+    {
+      "type": "path",
+      "url": "../..",
+      "options": {
+        "symlink": true
+      }
+    }
+  ],
+  "autoload": {
+    "psr-4": {
+      "Graftcode\\McpRequestPoc\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  }
+}
