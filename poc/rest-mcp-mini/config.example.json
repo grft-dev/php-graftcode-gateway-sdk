@@ -1,0 +1,12 @@
+[
+  "--runtime",
+  "php",
+  "--types",
+  "Graftcode\\McpRequestPoc\\WooCommerce\\StoreMcpTools",
+  "--GSMU",
+  "0",
+  "--GV",
+  "0",
+  "--verbosity",
+  "warning"
+]
