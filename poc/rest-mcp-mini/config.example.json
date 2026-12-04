@@ -1,7 +1,8 @@
 [
-  "D:\\GRAFTCODE\\GraftingAgent\\graftcode-gateway\\testResources\\net-dll\\Calculator.dll",
   "--runtime",
-  "netcore",
+  "php",
+  "--types",
+  "Graftcode\\McpRequestPoc\\WooCommerce\\StoreMcpTools",
   "--GSMU",
   "0",
   "--GV",

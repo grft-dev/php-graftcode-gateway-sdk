@@ -14,17 +14,18 @@ require_once dirname(__DIR__) . '/vendor/autoload.php';
 use Graftcode\Gateway\McpRequestHost;
 
 if ($argc < 2) {
-    fwrite(STDERR, "Usage: php {$argv[0]} <hosted-module-path> [netcore|php|jvm...]\n");
+    fwrite(STDERR, "Usage: php {$argv[0]} <Fully\\\\Qualified\\\\PhpToolsClass>\n");
+    fwrite(STDERR, "Example: php {$argv[0]} Graftcode\\\\McpRequestPoc\\\\WooCommerce\\\\StoreMcpTools\n");
     exit(1);
 }
 
-$modulePath = $argv[1];
-$runtime = $argv[2] ?? 'netcore';
+$toolsClass = $argv[1];
 
 $args = json_encode([
-    $modulePath,
     '--runtime',
-    $runtime,
+    'php',
+    '--types',
+    $toolsClass,
     '--GSMU',
     '0',
     '--GV',

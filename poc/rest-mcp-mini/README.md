@@ -1,34 +1,48 @@
-# REST MCP mini (request-host mode)
+# REST MCP mini — WooCommerce plugin shape (PHP-hosted)
 
-Smallest repro: one PHP file acts like `POST /mcp` without running `gg` listeners.
+This POC shows how a **WooCommerce plugin** exposes MCP **without** a separate `gg` process or a hosted **.NET DLL/JAR**. Store logic lives in **PHP classes**; GG runs in **request-host** mode inside the same PHP worker.
 
-## Prerequisites
+## Architecture
 
-1. **Build tools:** CMake + Visual Studio Build Tools (see `graftcode-gateway/scripts/dev-windows-build.ps1` and workspace `d:\GRAFTCODE\.tools\README.md`).
-2. Place **GVFE.zip** and **GMA.zip** in `graftcode-gateway/src/` (from ADO `gg-build-pipeline` artifacts — same as CI).
-3. Build `graftcode_gateway_api.dll` from branch `feature/mcp-request-handler-poc`.
-4. Copy the DLL to `php-graftcode-gateway-sdk/native/Windows/X64/lib/` (replace the bundled DLL).
-3. PHP 8.x with `ext-ffi` enabled.
-4. .NET runtime (for `Calculator.dll` sample module).
+```text
+MCP client → POST /wp-json/graftcode/v1/mcp
+          → WooCommerceGatewayPlugin (PHP)
+          → McpRestEndpoint → McpRequestHost::handle()
+          → MCP tools call StoreMcpTools (PHP) via GG + Hypertube callback
+```
+
+- **`StoreMcpTools`** — your WooCommerce-facing methods (products, orders, …).
+- **`GatewayBootstrap`** — lazy `McpRequestHost::init()` per php-fpm worker.
+- **`WooCommerceGatewayPlugin`** — `register_rest_route` wiring for WordPress.
+
+The SDK ships **`graftcode_gateway_api`** under `native/` (FFI). You replace it only when upgrading GG — not a per-store “local Calculator.dll”.
 
 ## Setup
 
 ```powershell
 cd poc\rest-mcp-mini
-copy config.example.json config.json
-# Edit config.json: path to your hosted module + CLI flags (same as gg).
-
+copy config.example.json config.json   # optional; defaults to PHP + StoreMcpTools
 composer install
 ```
 
-## Run
+Requires PHP 8+ with **FFI**, and a GG build that exports `gg_init_mcp_host` (branch `feature/mcp-request-handler-poc`).
+
+## Run without WordPress (smoke)
 
 ```powershell
-$env:GRAFTCODE_GG_ARGS_JSON = Get-Content config.json -Raw
 php -S 127.0.0.1:8080 -t public
 ```
 
-Or rely on `config.json` only (no env var).
+## Use inside a WooCommerce plugin
+
+```php
+// In your plugin bootstrap:
+\Graftcode\McpRequestPoc\Plugin\WooCommerceGatewayPlugin::registerHooks();
+```
+
+Or call `McpRestEndpoint::handlePost()` from your own REST callback.
+
+Add MCP tools by extending PHP classes and listing them in `config.json` `--types` (or `GatewayBootstrap::defaultGatewayArgsJson()`).
 
 ## Try MCP
 
@@ -38,9 +52,10 @@ curl.exe -sS -X POST "http://127.0.0.1:8080/mcp" `
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"curl\",\"version\":\"1\"}}}"
 ```
 
-Repeat with `Mcp-Session-Id` from response headers for `tools/list`.
+Then `tools/list` with `Mcp-Session-Id` from response headers.
 
 ## Notes
 
-- One PHP process = one MCP session store (like one php-fpm worker).
-- For production WordPress, register the same flow on `register_rest_route` (see `examples/wordpress_rest_mcp_stub.php`).
+- **No sidecar / no extra port** — same model as WooCommerce REST.
+- **Zevio / paid tools** — add `--paymentConfig` to the JSON args array when ready.
+- **FPM:** one worker = one MCP session table; use sticky sessions or shared cache if clients round-robin workers.
