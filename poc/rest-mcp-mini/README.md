@@ -4,8 +4,10 @@ Smallest repro: one PHP file acts like `POST /mcp` without running `gg` listener
 
 ## Prerequisites
 
-1. Build `graftcode_gateway_api.dll` from `graftcode-gateway` branch `feature/mcp-request-handler-poc`.
-2. Copy it to `php-graftcode-gateway-sdk/native/Windows/X64/lib/` (replace the bundled DLL).
+1. **Build tools:** CMake + Visual Studio Build Tools (see `graftcode-gateway/scripts/dev-windows-build.ps1` and workspace `d:\GRAFTCODE\.tools\README.md`).
+2. Place **GVFE.zip** and **GMA.zip** in `graftcode-gateway/src/` (from ADO `gg-build-pipeline` artifacts — same as CI).
+3. Build `graftcode_gateway_api.dll` from branch `feature/mcp-request-handler-poc`.
+4. Copy the DLL to `php-graftcode-gateway-sdk/native/Windows/X64/lib/` (replace the bundled DLL).
 3. PHP 8.x with `ext-ffi` enabled.
 4. .NET runtime (for `Calculator.dll` sample module).
 
