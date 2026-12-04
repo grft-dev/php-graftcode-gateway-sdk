@@ -134,6 +134,56 @@ final class NativeApi
         return (int) $running->cdata !== 0;
     }
 
+    public static function supportsMcpRequestHost(): bool
+    {
+        return self::optional('gg_init_mcp_host', 'int32_t gg_init_mcp_host(const char* args_json_utf8);') !== null
+            && self::optional(
+                'gg_mcp_handle',
+                'typedef struct { int32_t http_status; char* body; char* mcp_session_id; char* mcp_protocol_version; } gg_mcp_http_result;'
+                . ' int32_t gg_mcp_handle(const char* message_utf8, const char* mcp_session_id_utf8, gg_mcp_http_result* out);'
+            ) !== null;
+    }
+
+    public static function initMcpHost(string $argsJsonUtf8): int
+    {
+        $ffi = self::optional('gg_init_mcp_host', 'int32_t gg_init_mcp_host(const char* args_json_utf8);');
+        if ($ffi === null) {
+            throw new RuntimeException('gg_init_mcp_host is not available in the loaded library.');
+        }
+        return (int) $ffi->gg_init_mcp_host($argsJsonUtf8);
+    }
+
+    public static function mcpHandle(string $messageUtf8, ?string $mcpSessionId): McpHttpResponse
+    {
+        $ffi = self::mcpRequestHostFfi();
+
+        $out = $ffi->new('gg_mcp_http_result');
+        $sessionArg = $mcpSessionId ?? '';
+        $status = (int) $ffi->gg_mcp_handle($messageUtf8, $sessionArg, FFI::addr($out));
+        if ($status !== self::GG_STATUS_OK) {
+            throw new RuntimeException(self::lastError());
+        }
+
+        try {
+            $httpStatus = (int) $out->http_status;
+            $body = $out->body !== null ? FFI::string($out->body) : '';
+            $session = $out->mcp_session_id !== null ? FFI::string($out->mcp_session_id) : null;
+            $protocol = $out->mcp_protocol_version !== null ? FFI::string($out->mcp_protocol_version) : null;
+            return new McpHttpResponse($httpStatus, $body, $session, $protocol);
+        } finally {
+            $ffi->gg_free_mcp_http_result(FFI::addr($out));
+        }
+    }
+
+    public static function shutdownMcpHost(): int
+    {
+        $ffi = self::optional('gg_shutdown_mcp_host', 'int32_t gg_shutdown_mcp_host(void);');
+        if ($ffi === null) {
+            throw new RuntimeException('gg_shutdown_mcp_host is not available in the loaded library.');
+        }
+        return (int) $ffi->gg_shutdown_mcp_host();
+    }
+
     public static function start(string $argsJsonUtf8): int
     {
         return (int) self::load()->gg_start($argsJsonUtf8);
@@ -213,6 +263,27 @@ final class NativeApi
     /**
      * Binds an optional GG function that older builds (<= 1.4.12) do not export.
      */
+    private static function mcpRequestHostFfi(): FFI
+    {
+        $ffi = self::optional(
+            'gg_mcp_handle',
+            <<<'CDEF'
+                typedef struct {
+                    int32_t http_status;
+                    char* body;
+                    char* mcp_session_id;
+                    char* mcp_protocol_version;
+                } gg_mcp_http_result;
+                int32_t gg_mcp_handle(const char* message_utf8, const char* mcp_session_id_utf8, gg_mcp_http_result* out);
+                void gg_free_mcp_http_result(gg_mcp_http_result* result);
+            CDEF
+        );
+        if ($ffi === null) {
+            throw new RuntimeException('gg_mcp_handle is not available in the loaded library.');
+        }
+        return $ffi;
+    }
+
     private static function optional(string $name, string $declaration): ?FFI
     {
         if (array_key_exists($name, self::$optional)) {

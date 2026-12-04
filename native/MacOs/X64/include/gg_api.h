@@ -132,6 +132,43 @@ GG_API gg_status GG_CALL gg_poll(int32_t timeout_ms, int32_t* processed_count);
 
 /* Writes 1 to running while the GG worker started by gg_start() is still running, otherwise 0. */
 GG_API gg_status GG_CALL gg_is_running(int32_t* running);
+
+enum {
+	GG_MCP_HTTP_OK = 200,
+	GG_MCP_HTTP_ACCEPTED = 202,
+	GG_MCP_HTTP_FORBIDDEN = 403
+};
+
+typedef struct gg_mcp_http_result {
+	int32_t http_status;
+	char* body;
+	char* mcp_session_id;
+	char* mcp_protocol_version;
+} gg_mcp_http_result;
+
+/*
+ * Initializes gateway bootstrap (module load, GMA, payments) on the calling thread
+ * without starting HTTP/WebSocket listeners. Mutually exclusive with gg_start().
+ * args_json_utf8 is a JSON string array of CLI tokens (see gg_start()).
+ */
+GG_API gg_status GG_CALL gg_init_mcp_host(const char* args_json_utf8);
+
+/*
+ * Handles one MCP Streamable HTTP JSON-RPC payload using the runtime initialized by
+ * gg_init_mcp_host(). message_utf8 is the POST body; mcp_session_id_utf8 is the
+ * Mcp-Session-Id header value or null/empty when absent. On success, out fields are
+ * filled with malloc-allocated strings; release them with gg_free_mcp_http_result().
+ */
+GG_API gg_status GG_CALL gg_mcp_handle(
+	const char* message_utf8,
+	const char* mcp_session_id_utf8,
+	gg_mcp_http_result* out);
+
+/* Frees body, mcp_session_id, and mcp_protocol_version allocated by gg_mcp_handle(). */
+GG_API void GG_CALL gg_free_mcp_http_result(gg_mcp_http_result* result);
+
+/* Marks the MCP request host as shut down (POC: no full process reset). */
+GG_API gg_status GG_CALL gg_shutdown_mcp_host(void);
 #ifdef __cplusplus
 }
 #endif
