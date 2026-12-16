@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GraftcodeModuleAnalyzer\Core\Handler;
 
+use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedAnnotationsHandler;
 use GraftcodeModuleAnalyzer\Utils\{
     AnalyzedObjectUtils,
     Const\CustomTypes,
@@ -84,6 +85,12 @@ final class GetStaticFieldAnalyzerHandler extends BaseHandler implements Handler
             $getStaticFieldCommand = $this->addGetterToPayload(
                 $getStaticFieldCommand,
                 $analyzedObject,
+                $handlers
+            );
+
+            $getStaticFieldCommand = SharedAnnotationsHandler::appendToPayloadIfPresent(
+                $analyzedObject,
+                $getStaticFieldCommand,
                 $handlers
             );
 

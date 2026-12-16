@@ -14,5 +14,6 @@ enum PackageManager: string
     case NPM = 'npm';
     case MAVEN = 'maven';
     case RUBYGEMS = 'rubygems';
+    case COMPOSER = 'composer';
     case CANONICAL = 'canonical';
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GraftcodeModuleAnalyzer\Core\Handler;
 
+use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedAnnotationsHandler;
 use GraftcodeModuleAnalyzer\Utils\Const\CustomTypes;
 use GraftcodeProtocol\{
     Enums\ModifierType,
@@ -57,6 +58,12 @@ final class PropertyAnalyzerHandler extends BaseHandler implements HandlersInter
             $propertyCommand = $this->addPropertyTypeToPayload($propertyCommand, $property, $handlers);
             $propertyCommand = $this->addSetterToPayload($propertyCommand, $property, $handlers);
             $propertyCommand = $this->addGetterToPayload($propertyCommand, $property, $handlers);
+
+            $propertyCommand = SharedAnnotationsHandler::appendToPayloadIfPresent(
+                $property,
+                $propertyCommand,
+                $handlers
+            );
 
             $this->logger->trackVerbose(
                 'Completed generating UnifiedGraftModel for property: {propertyName}',

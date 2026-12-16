@@ -14,10 +14,26 @@ final class GraftcodeGateway
     /**
      * Starts GG with callbacks dispatched directly on GG worker threads.
      *
-     * PHP (non-ZTS) cannot execute userland code on foreign threads, so for a working
-     * PHP host use startPolling()/run() from a long-lived CLI process instead.
+     * Non-thread-safe PHP (PHP_ZTS false) cannot execute userland code on foreign threads and
+     * crashes on the first callback, so start() throws there; use startPolling()/run() from a
+     * long-lived CLI process instead.
+     *
+     * @throws RuntimeException on non-thread-safe PHP
      */
     public static function start(string $argsJsonUtf8): int
+    {
+        if (!PHP_ZTS) {
+            throw new RuntimeException(
+                'GraftcodeGateway::start() runs PHP callbacks on GG worker threads, which non-thread-safe PHP '
+                . '(PHP_ZTS false) cannot do. Use GraftcodeGateway::startPolling() and serve callbacks with '
+                . 'poll()/waitForExit(), or GraftcodeGateway::run().'
+            );
+        }
+
+        return self::startNative($argsJsonUtf8);
+    }
+
+    private static function startNative(string $argsJsonUtf8): int
     {
         self::ensureGma();
         if (!NativeApi::hasCallback()) {
@@ -41,7 +57,7 @@ final class GraftcodeGateway
         }
 
         NativeApi::setCallbackDispatchMode(NativeApi::GG_CALLBACK_DISPATCH_QUEUED);
-        return self::start($argsJsonUtf8);
+        return self::startNative($argsJsonUtf8);
     }
 
     /**
@@ -68,6 +84,19 @@ final class GraftcodeGateway
 
         // gg_wait() executes queued callbacks while waiting.
         return self::waitForExit();
+    }
+
+    /**
+     * Handles one MCP JSON-RPC request (the body of a POST to /mcp) without a network server.
+     * Start GG with --singleRequest first, in poll mode for non-ZTS PHP; host callbacks of the
+     * request are executed on this thread while it waits (in poll mode) or on a GG thread (ZTS PHP, start()).
+     * The status is the HTTP status: 200, 202, 403, 404 (GG started with --mcp=0) or 500.
+     *
+     * @return array{status: int, body: string, sessionId: string, protocolVersion: string}
+     */
+    public static function handleMcp(string $body, string $sessionId = ''): array
+    {
+        return NativeApi::mcpHandle($body, $sessionId);
     }
 
     private static function ensureGma(): void

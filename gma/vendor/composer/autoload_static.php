@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
+class ComposerStaticInitfacbb792509cfdd5ac34ae8ffd5e2ff4
 {
     public static $files = array (
         '6e3fae29631ef280660b3cdad06f25a8' => __DIR__ . '/..' . '/symfony/deprecation-contracts/function.php',
@@ -32,6 +32,7 @@ class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
             'GraftcodeStorage\\' => 17,
             'GraftcodeProtocol\\' => 18,
             'GraftcodeModuleAnalyzer\\' => 24,
+            'GraftcodeLogger\\' => 16,
             'GraftCodeLogger\\' => 16,
         ),
     );
@@ -69,14 +70,20 @@ class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
         'GraftcodeStorage\\' =>
         array (
             0 => __DIR__ . '/..' . '/graftcode/graftcode-php-storage/GraftcodeStorage',
+            1 => __DIR__ . '/..' . '/graftcode/graftcode-php-storage/GraftcodeStorage',
         ),
         'GraftcodeProtocol\\' =>
         array (
             0 => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol',
+            1 => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol',
         ),
         'GraftcodeModuleAnalyzer\\' =>
         array (
             0 => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer',
+        ),
+        'GraftcodeLogger\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/graftcode/graftcode-php-logger/GraftcodeLogger',
         ),
         'GraftCodeLogger\\' =>
         array (
@@ -144,7 +151,9 @@ class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\CommentDoc\\Sections\\CommentSourceSectionHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/CommentDoc/Sections/CommentSourceSectionHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\CommentDoc\\Sections\\CommentSummarySectionHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/CommentDoc/Sections/CommentSummarySectionHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\CommentDoc\\Sections\\CommentThrowsSectionHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/CommentDoc/Sections/CommentThrowsSectionHandler.php',
+        'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\EnumUgmMetadataAppender' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/EnumUgmMetadataAppender.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\MethodDispatch' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/MethodDispatch.php',
+        'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedAnnotationsHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedAnnotationsHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedArgumentNameHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedArgumentNameHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedArrayTypeHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedArrayTypeHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedClassNameHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedClassNameHandler.php',
@@ -165,6 +174,7 @@ class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\SharedVoidTypeHandler' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/SharedVoidTypeHandler.php',
         'GraftcodeModuleAnalyzer\\Core\\Handler\\Shared\\UnionTypeAnalyzeInput' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Handler/Shared/UnionTypeAnalyzeInput.php',
         'GraftcodeModuleAnalyzer\\Core\\Statistics\\UgmHostedLibraryStatisticsBuilder' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Statistics/UgmHostedLibraryStatisticsBuilder.php',
+        'GraftcodeModuleAnalyzer\\Core\\Versioning\\UgmPackageVersionUtil' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Core/Versioning/UgmPackageVersionUtil.php',
         'GraftcodeModuleAnalyzer\\Facade\\ModuleAnalyzerService' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Facade/ModuleAnalyzerService.php',
         'GraftcodeModuleAnalyzer\\Models\\AnalyzeLocalRequest' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Models/AnalyzeLocalRequest.php',
         'GraftcodeModuleAnalyzer\\Models\\AnalyzePackageRequest' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Models/AnalyzePackageRequest.php',
@@ -189,6 +199,7 @@ class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\CannotLoadComposerJsonException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/CannotLoadComposerJsonException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\ComposerJsonNotFoundException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/ComposerJsonNotFoundException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\DependencyTreeBuildException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/DependencyTreeBuildException.php',
+        'GraftcodeModuleAnalyzer\\Utils\\Exception\\EmptyUgmPackageVersionException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/EmptyUgmPackageVersionException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\ExpectedReflectionTypeException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/ExpectedReflectionTypeException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\ExpectedStringTypeException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/ExpectedStringTypeException.php',
         'GraftcodeModuleAnalyzer\\Utils\\Exception\\FailedInitializeLoggerClientException' => __DIR__ . '/../..' . '/GraftcodeModuleAnalyzer/Utils/Exception/FailedInitializeLoggerClientException.php',
@@ -261,6 +272,7 @@ class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
         'GraftcodeProtocol\\Utils\\Exception\\TypeByteNotSupportedException' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Utils/Exception/TypeByteNotSupportedException.php',
         'GraftcodeProtocol\\Utils\\Exception\\TypeSerializationNotSupportedException' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Utils/Exception/TypeSerializationNotSupportedException.php',
         'GraftcodeProtocol\\Utils\\UtilsSimpleType' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Utils/UtilsSimpleType.php',
+        'GraftcodeProtocol\\Versioning\\Converters\\CanonicalVersionConverter' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/Converters/CanonicalVersionConverter.php',
         'GraftcodeProtocol\\Versioning\\Converters\\ComposerVersionConverter' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/Converters/ComposerVersionConverter.php',
         'GraftcodeProtocol\\Versioning\\Converters\\IVersionConverter' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/Converters/IVersionConverter.php',
         'GraftcodeProtocol\\Versioning\\Converters\\MavenVersionConverter' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/Converters/MavenVersionConverter.php',
@@ -268,7 +280,9 @@ class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
         'GraftcodeProtocol\\Versioning\\Converters\\NuGetVersionConverter' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/Converters/NuGetVersionConverter.php',
         'GraftcodeProtocol\\Versioning\\Converters\\PythonVersionConverter' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/Converters/PythonVersionConverter.php',
         'GraftcodeProtocol\\Versioning\\Converters\\RubyGemsVersionConverter' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/Converters/RubyGemsVersionConverter.php',
+        'GraftcodeProtocol\\Versioning\\HostedRuntimePackageManager' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/HostedRuntimePackageManager.php',
         'GraftcodeProtocol\\Versioning\\ParseResult' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/ParseResult.php',
+        'GraftcodeProtocol\\Versioning\\UgmLibraryVersion' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/UgmLibraryVersion.php',
         'GraftcodeProtocol\\Versioning\\ValidationResult' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/ValidationResult.php',
         'GraftcodeProtocol\\Versioning\\VersionConverter' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/VersionConverter.php',
         'GraftcodeProtocol\\Versioning\\VersionParser' => __DIR__ . '/..' . '/graftcode/graftcode-php-protocol/GraftcodeProtocol/Versioning/VersionParser.php',
@@ -697,9 +711,9 @@ class ComposerStaticInite163b43bdc22734cd186366d5f8881a5
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInite163b43bdc22734cd186366d5f8881a5::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInite163b43bdc22734cd186366d5f8881a5::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInite163b43bdc22734cd186366d5f8881a5::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitfacbb792509cfdd5ac34ae8ffd5e2ff4::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitfacbb792509cfdd5ac34ae8ffd5e2ff4::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitfacbb792509cfdd5ac34ae8ffd5e2ff4::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -12,6 +12,7 @@ use GraftcodeModuleAnalyzer\Core\Handler\{
     Handlers,
     LibraryMetadata
 };
+use GraftcodeModuleAnalyzer\Core\Versioning\UgmPackageVersionUtil;
 use GraftcodeModuleAnalyzer\Utils\{
     ComposerLibraryMetadataFactory,
     InterfaceAnalyzer,
@@ -73,7 +74,10 @@ final readonly class AnalysisEngine implements AnalysisEngineInterface
 
         $command = $command->addArgToPayload($metadata->namespace);
         $command = $command->addArgToPayload($metadata->name);
-        $command = $command->addArgToPayload($metadata->version);
+        $libraryVersion = $metadata->version !== ''
+            ? UgmPackageVersionUtil::canonicalizeFromSource($metadata->version)
+            : $metadata->version;
+        $command = $command->addArgToPayload($libraryVersion);
         $command = $command->addArgToPayload($metadata->runtimeName);
 
         return $command->addArgToPayload($metadata->gmaUgmVersion);

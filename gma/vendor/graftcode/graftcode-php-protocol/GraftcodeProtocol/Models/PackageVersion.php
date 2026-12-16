@@ -36,7 +36,9 @@ final readonly class PackageVersion
      */
     public function __toString(): string
     {
-        $version = $this->major . '.' . $this->minor . '.' . $this->patch;
+        $version = $this->epoch !== null
+            ? $this->epoch . '!' . $this->major . '.' . $this->minor . '.' . $this->patch
+            : $this->major . '.' . $this->minor . '.' . $this->patch;
         if ($this->prereleaseLabel !== null) {
             $version .= '-' . $this->prereleaseLabel;
             if ($this->prereleaseNumber !== null) {
@@ -44,8 +46,10 @@ final readonly class PackageVersion
             }
         }
 
-        if ($this->buildMetadata !== null) {
-            $version .= '+' .  $this->buildMetadata;
+        if ($this->localVersion !== null) {
+            $version .= '+' . $this->localVersion;
+        } elseif ($this->buildMetadata !== null) {
+            $version .= '+' . $this->buildMetadata;
         }
 
         return $version;
@@ -115,8 +119,19 @@ final readonly class PackageVersion
         }
 
         try {
+            $working = trim($version);
+            $epoch = null;
+            $bangPos = strpos($working, '!');
+            if ($bangPos !== false && $bangPos > 0) {
+                $epochPart = substr($working, 0, $bangPos);
+                if (ctype_digit($epochPart)) {
+                    $epoch = (int) $epochPart;
+                    $working = substr($working, $bangPos + 1);
+                }
+            }
+
             // Split by build metadata first
-            $buildMetadataParts = explode('+', $version, 2);
+            $buildMetadataParts = explode('+', $working, 2);
             $mainVersion = $buildMetadataParts[0];
             $buildMetadata = $buildMetadataParts[1] ?? null;
 
@@ -125,14 +140,13 @@ final readonly class PackageVersion
             $coreVersion = $prereleaseParts[0];
             $prereleaseInfo = $prereleaseParts[1] ?? null;
 
-            // Parse core version
-            $coreResult = self::tryParseCoreVersion($coreVersion);
+            $coreResult = self::tryParseCoreVersionWithBuild($coreVersion);
             if (!$coreResult['success']) {
                 return ParseResult::failureResult($coreResult['error']);
             }
 
-            // Parse prerelease info
             $prereleaseResult = self::parsePrereleaseInfo($prereleaseInfo);
+            $resolvedBuild = $buildMetadata ?? $coreResult['buildMetadata'];
 
             return ParseResult::successResult(new PackageVersion(
                 $coreResult['major'],
@@ -140,29 +154,45 @@ final readonly class PackageVersion
                 $coreResult['patch'],
                 $prereleaseResult['label'],
                 $prereleaseResult['number'],
-                $buildMetadata
+                $resolvedBuild,
+                $epoch
             ));
         } catch (Exception $e) {
             return ParseResult::failureResult($e->getMessage());
         }
     }
 
-    private static function tryParseCoreVersion(string $coreVersion): array
+    private static function tryParseCoreVersionWithBuild(string $coreVersion): array
     {
         $versionParts = explode('.', $coreVersion);
-        if (count($versionParts) !== 3) {
-            return ['success' => false, 'error' => 'Version must have exactly 3 parts (major.minor.patch).'];
+        $count = count($versionParts);
+        if ($count < 1 || $count > 4) {
+            return ['success' => false, 'error' => 'Version must have 1 to 4 numeric core parts.'];
         }
 
-        $major = filter_var($versionParts[0], FILTER_VALIDATE_INT);
-        $minor = filter_var($versionParts[1], FILTER_VALIDATE_INT);
-        $patch = filter_var($versionParts[2], FILTER_VALIDATE_INT);
-
-        if ($major === false || $minor === false || $patch === false || $major < 0 || $minor < 0 || $patch < 0) {
-            return ['success' => false, 'error' => 'Version parts must be non-negative integers.'];
+        foreach ($versionParts as $part) {
+            if (!ctype_digit($part)) {
+                return ['success' => false, 'error' => 'Version parts must be non-negative integers.'];
+            }
         }
 
-        return ['success' => true, 'major' => $major, 'minor' => $minor, 'patch' => $patch];
+        $major = (int) $versionParts[0];
+        $minor = $count > 1 ? (int) $versionParts[1] : 0;
+        $patch = $count > 2 ? (int) $versionParts[2] : 0;
+
+        if ($major < 0 || $minor < 0 || $patch < 0) {
+            return ['success' => false, 'error' => 'Version numbers cannot be negative.'];
+        }
+
+        $buildMetadata = $count === 4 ? $versionParts[3] : null;
+
+        return [
+            'success' => true,
+            'major' => $major,
+            'minor' => $minor,
+            'patch' => $patch,
+            'buildMetadata' => $buildMetadata,
+        ];
     }
 
     private static function parsePrereleaseInfo(?string $prereleaseInfo): array

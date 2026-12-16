@@ -6,6 +6,7 @@ namespace GraftcodeModuleAnalyzer\Core\Handler;
 
 use Exception;
 use GraftcodeModuleAnalyzer\Core\Handler\Shared\{
+    SharedAnnotationsHandler,
     SharedCommentDocHandler,
     SharedMethodCompletionAnalyzerHandler,
     SharedTypeHandler
@@ -80,6 +81,12 @@ class InvokeInstanceMethodAnalyzerHandler extends BaseHandler implements Handler
             );
 
             $invokeInstanceMethodCommand = SharedCommentDocHandler::appendToPayloadIfPresent(
+                $analyzedMethod,
+                $invokeInstanceMethodCommand,
+                $handlers
+            );
+
+            $invokeInstanceMethodCommand = SharedAnnotationsHandler::appendToPayloadIfPresent(
                 $analyzedMethod,
                 $invokeInstanceMethodCommand,
                 $handlers
@@ -261,6 +268,10 @@ class InvokeInstanceMethodAnalyzerHandler extends BaseHandler implements Handler
         );
 
         foreach ($attributes as $attribute) {
+            if (SharedAnnotationsHandler::isBuiltInDeprecatedAttribute($attribute)) {
+                continue;
+            }
+
             $attributeData = $this->processAttribute($attribute);
 
             // Add attribute as metadata to the command

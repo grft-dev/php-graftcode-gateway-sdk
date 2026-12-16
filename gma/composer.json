@@ -2,13 +2,13 @@
     "name": "graftcode/graftcode-php-module-analyzer",
     "description": "",
     "type": "library",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "license": "MIT",
     "require": {
         "php": "^8.4",
         "graftcode/graftcode-php-storage": "2.0.4",
         "graftcode/graftcode-php-logger": "3.0.5",
-        "graftcode/graftcode-php-protocol": "1.9.7",
+        "graftcode/graftcode-php-protocol": "1.11.5",
         "nikic/php-parser": "^5.3"
     },
     "require-dev": {
@@ -16,8 +16,15 @@
     },
     "autoload": {
         "psr-4": {
-            "GraftcodeModuleAnalyzer\\": "GraftcodeModuleAnalyzer/"
+            "GraftcodeModuleAnalyzer\\": "GraftcodeModuleAnalyzer/",
+            "GraftcodeProtocol\\": "vendor/graftcode/graftcode-php-protocol/GraftcodeProtocol/",
+            "GraftcodeStorage\\": "vendor/graftcode/graftcode-php-storage/GraftcodeStorage/",
+            "GraftcodeLogger\\": "vendor/graftcode/graftcode-php-logger/GraftcodeLogger/"
         }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
     },
     "autoload-dev": {
         "psr-4": {
@@ -66,7 +73,7 @@
         "git merge origin/develop",
         "rm -rf vendor composer.lock .phpunit.result.cache",
         "composer clear-cache",
-        "sh scripts/graftcode-package.sh",
+        "bash scripts/graftcode-package.sh",
         "composer install --no-cache"
       ],
       "tests": [

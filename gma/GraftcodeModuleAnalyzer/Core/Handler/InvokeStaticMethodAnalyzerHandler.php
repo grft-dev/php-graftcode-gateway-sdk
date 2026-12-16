@@ -6,6 +6,7 @@ namespace GraftcodeModuleAnalyzer\Core\Handler;
 
 use Exception;
 use GraftcodeModuleAnalyzer\Core\Handler\Shared\{
+    SharedAnnotationsHandler,
     SharedCommentDocHandler,
     SharedMethodCompletionAnalyzerHandler,
     SharedTypeHandler
@@ -99,6 +100,12 @@ class InvokeStaticMethodAnalyzerHandler extends BaseHandler implements HandlersI
             );
 
             $invokeStaticMethodCommand = SharedCommentDocHandler::appendToPayloadIfPresent(
+                $analyzedMethod,
+                $invokeStaticMethodCommand,
+                $handlers
+            );
+
+            $invokeStaticMethodCommand = SharedAnnotationsHandler::appendToPayloadIfPresent(
                 $analyzedMethod,
                 $invokeStaticMethodCommand,
                 $handlers
@@ -238,10 +245,17 @@ class InvokeStaticMethodAnalyzerHandler extends BaseHandler implements HandlersI
             $attributes = $method->getAttributes();
             
             if (!empty($attributes)) {
-                $attributeNames = array_map(
-                    static fn($attr) => $attr->getName(),
-                    $attributes
-                );
+                $attributeNames = [];
+                foreach ($attributes as $attr) {
+                    if (SharedAnnotationsHandler::isBuiltInDeprecatedAttribute($attr)) {
+                        continue;
+                    }
+                    $attributeNames[] = $attr->getName();
+                }
+
+                if ($attributeNames === []) {
+                    return $command;
+                }
                 
                 $this->logger->trackVerbose(
                     'Adding attributes to payload for method: {methodName}, attributes: {attributes}',

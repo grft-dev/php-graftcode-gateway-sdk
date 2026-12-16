@@ -12,6 +12,7 @@ use GraftcodeModuleAnalyzer\Core\Analysis\{
     AnalysisEngineInterface,
     TypeFilterHelper
 };
+use GraftCodeLogger\Telemetry\TelemetryChannel;
 use GraftcodeModuleAnalyzer\Core\Dependency\LocalDependencyTreeBuilder;
 use GraftcodeModuleAnalyzer\Core\Statistics\UgmHostedLibraryStatisticsBuilder;
 use GraftcodeModuleAnalyzer\Utils\Enum\OperationOutcome;
@@ -117,15 +118,15 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
         $operation = $this->loggingDisabled ? null : $this->loggerClient->startOperation(null, null, __FUNCTION__);
         $outcome = OperationOutcome::Success;
 
-        $this->validateSourcePath($sourcePath);
-
-        GraftCodeLoggerGma::trackInfo(
-            $this->logger,
-            'Starting local PHP analysis for path={sourcePath}',
-            ['sourcePath' => $sourcePath],
-        );
-
         try {
+            $this->validateSourcePath($sourcePath);
+
+            GraftCodeLoggerGma::trackInfo(
+                $this->logger,
+                'Starting local PHP analysis for path={sourcePath}',
+                ['sourcePath' => $sourcePath],
+            );
+
             $this->isDir($sourcePath);
 
             $workingPath = $this->analysisEngine->resolveProjectRoot($sourcePath);
@@ -161,6 +162,7 @@ final readonly class ModuleAnalyzerLocal implements ModuleAnalyzerLocalInterface
         } finally {
             $operation?->close($outcome->isSuccess(), $outcome->value);
             $suppressToken?->dispose();
+            TelemetryChannel::instance()->flush();
         }
     }
 

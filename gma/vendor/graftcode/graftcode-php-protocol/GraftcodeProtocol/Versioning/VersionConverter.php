@@ -8,6 +8,7 @@ use Exception;
 use GraftcodeProtocol\Enums\PackageManager;
 use GraftcodeProtocol\Models\PackageVersion;
 use GraftcodeProtocol\Versioning\Converters\{
+    CanonicalVersionConverter,
     ComposerVersionConverter,
     IVersionConverter,
     MavenVersionConverter,
@@ -35,7 +36,8 @@ final class VersionConverter
                 PackageManager::NPM->value => new NpmVersionConverter(),
                 PackageManager::MAVEN->value => new MavenVersionConverter(),
                 PackageManager::RUBYGEMS->value => new RubyGemsVersionConverter(),
-                PackageManager::CANONICAL->value => new ComposerVersionConverter(),
+                PackageManager::COMPOSER->value => new ComposerVersionConverter(),
+                PackageManager::CANONICAL->value => new CanonicalVersionConverter(),
             ];
         }
     }

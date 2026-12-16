@@ -6,6 +6,7 @@ namespace GraftcodeModuleAnalyzer\Core\Handler;
 
 use ReflectionMethod;
 use GraftcodeModuleAnalyzer\Core\Handler\Shared\{
+    SharedAnnotationsHandler,
     SharedArgumentNameHandler,
     SharedCommentDocHandler,
     SharedTypeHandler,
@@ -121,6 +122,7 @@ final class Handlers
             UnifiedGraftModelType::TYPE_USAGE_UNION->value => new SharedUnionTypeHandler(),
             // CommentDoc (UGM v1.4.0) - structured documentation comments.
             UnifiedGraftModelType::COMMENT_DOC->value => new SharedCommentDocHandler(),
+            UnifiedGraftModelType::ANNOTATIONS->value => new SharedAnnotationsHandler(),
         ];
 
         $this->COMMENT_DOC_SECTION_HANDLERS = [

@@ -26,6 +26,7 @@ use GraftcodeModuleAnalyzer\Utils\{
     Logger\LoggerManager,
     Storage\StorageManger
 };
+use GraftCodeLogger\Telemetry\TelemetryChannel;
 use GraftcodeStorage\Storage\StorageInterface;
 use GraftcodeStorage\Utils\Enum\StorageType;
 use Throwable;
@@ -52,8 +53,8 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
     /**
      * @throws Throwable
      */
-    public function __construct(
-    ) {
+    public function __construct()
+    {
         $this->loggerClient = LoggerManager::getClient();
         $this->logger = $this->loggerClient->getLogger();
         $this->storage = new StorageManger()->storage;
@@ -122,6 +123,7 @@ final readonly class ModuleAnalyzer implements ModuleAnalyzerInterface
             try {
                 if ($operation !== null) {
                     $operation->close($outcome->isSuccess(), $outcome->value);
+                    TelemetryChannel::instance()->flush();
                 }
             } finally {
                 $this->analysisEngine->cleanupDirectory($runWorkspace);

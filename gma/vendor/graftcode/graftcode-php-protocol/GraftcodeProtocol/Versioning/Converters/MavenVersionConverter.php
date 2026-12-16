@@ -11,77 +11,78 @@ use InvalidArgumentException;
 
 /**
  * Converts between Maven version strings and the canonical PackageVersion format.
- * 
- * Supports:
- * - Basic: 1.0.0
- * - Qualifiers: 1.0.0-beta, 1.0.0-alpha-1, 1.0.0-SNAPSHOT
- * - Multi-dash qualifiers: 1.0.0-rc-1, 1.0.0-milestone-3
- * - Timestamp snapshots: 1.0.0-20210101.123456-1
- * - Numeric-only qualifiers: 1.0.0-1
  */
 final readonly class MavenVersionConverter implements IVersionConverter
 {
     private const string SNAPSHOT_LABEL = 'SNAPSHOT';
-    // Timestamp pattern: 20210101.123456-1
+    private const string MAVEN_VERSION_REGEX = '/^(?<major>\d+)(?:\.(?<minor>\d+))?(?:\.(?<patch>\d+))?(?:-(?<prerelease>[A-Za-z0-9][A-Za-z0-9.-]*))?$/i';
     private const string TIMESTAMP_PATTERN = '/^\d{8}\.\d{6}-\d+$/';
 
     public function toCanonical(string $versionString): PackageVersion
     {
         $result = $this->tryToCanonical($versionString);
         if (!$result->success) {
-            throw new InvalidArgumentException('Invalid Maven version format: ' . $result->errorMessage);
+            throw new InvalidArgumentException("Invalid Maven version format: '{$versionString}'");
         }
+
         return $result->packageVersion;
     }
 
     public function tryToCanonical(string $versionString): ParseResult
     {
-        if (empty(trim($versionString))) {
+        if (trim($versionString) === '') {
             return ParseResult::failureResult('Version string cannot be null or empty.');
         }
 
-        if (preg_match('/^(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z0-9.-]+))?$/i', $versionString, $matches)) {
-            $major = (int) $matches[1];
-            $minor = (int) $matches[2];
-            $patch = (int) $matches[3];
-            $prereleaseLabel = null;
-            $prereleaseNumber = null;
-            $buildMetadata = null;
-
-            if (isset($matches[4]) && $matches[4] !== '') {
-                $qualifier = $matches[4];
-                
-                // Check if it's a timestamp snapshot (e.g., 20210101.123456-1)
-                if (preg_match(self::TIMESTAMP_PATTERN, $qualifier)) {
-                    $prereleaseLabel = strtolower(self::SNAPSHOT_LABEL);
-                    $buildMetadata = $qualifier; // Store timestamp as build metadata
-                }
-                // Check if it's numeric only (e.g., "1")
-                elseif (is_numeric($qualifier)) {
-                    $prereleaseNumber = (int)$qualifier;
-                }
-                // Handle multi-dash qualifiers (e.g., "rc-1", "milestone-3")
-                elseif (str_contains($qualifier, '-')) {
-                    $parts = explode('-', $qualifier, 2);
-                    $prereleaseLabel = strtolower($parts[0]);
-                    
-                    // Check if the last part after dash is numeric
-                    if (is_numeric($parts[1])) {
-                        $prereleaseNumber = (int)$parts[1];
-                    } else {
-                        // Replace dashes with dots for canonical format
-                        $prereleaseLabel = strtolower(str_replace('-', '.', $qualifier));
-                    }
-                }
-                else {
-                    $prereleaseLabel = strtolower($qualifier);
-                }
-            }
-
-            return ParseResult::successResult(new PackageVersion($major, $minor, $patch, $prereleaseLabel, $prereleaseNumber, $buildMetadata));
+        if (!preg_match(self::MAVEN_VERSION_REGEX, trim($versionString), $matches)) {
+            return ParseResult::failureResult("Invalid Maven version format: '{$versionString}'");
         }
 
-        return ParseResult::failureResult('Version string ' . $versionString . ' does not match Maven format.');
+        $major = (int) $matches['major'];
+        $minor = isset($matches['minor']) && $matches['minor'] !== '' ? (int) $matches['minor'] : 0;
+        $patch = isset($matches['patch']) && $matches['patch'] !== '' ? (int) $matches['patch'] : 0;
+
+        $prereleaseLabel = null;
+        $prereleaseNumber = null;
+        $buildMetadata = null;
+
+        if (isset($matches['prerelease']) && $matches['prerelease'] !== '') {
+            $qualifier = $matches['prerelease'];
+
+            if (preg_match(self::TIMESTAMP_PATTERN, $qualifier)) {
+                $prereleaseLabel = 'snapshot';
+                $buildMetadata = $qualifier;
+            } elseif (strcasecmp($qualifier, self::SNAPSHOT_LABEL) === 0) {
+                $prereleaseLabel = 'snapshot';
+            } else {
+                $parts = explode('-', $qualifier);
+                $prereleaseLabel = strtolower($parts[0]);
+
+                for ($i = 1; $i < count($parts); $i++) {
+                    $part = $parts[$i];
+                    if (is_numeric($part) && $prereleaseNumber === null) {
+                        $prereleaseNumber = (int) $part;
+                    } elseif (strcasecmp($part, self::SNAPSHOT_LABEL) === 0) {
+                        $buildMetadata = $buildMetadata === null ? 'snapshot' : $buildMetadata . '.snapshot';
+                    } elseif ($prereleaseNumber === null && !is_numeric($part)) {
+                        $prereleaseLabel .= '.' . strtolower($part);
+                    }
+                }
+
+                if ($prereleaseNumber === null && str_contains($prereleaseLabel, '.')) {
+                    $dotParts = explode('.', $prereleaseLabel);
+                    $last = array_pop($dotParts);
+                    if (is_numeric($last)) {
+                        $prereleaseLabel = implode('.', $dotParts);
+                        $prereleaseNumber = (int) $last;
+                    }
+                }
+            }
+        }
+
+        return ParseResult::successResult(
+            new PackageVersion($major, $minor, $patch, $prereleaseLabel, $prereleaseNumber, $buildMetadata)
+        );
     }
 
     public function fromCanonical(?PackageVersion $canonical): string
@@ -94,25 +95,21 @@ final readonly class MavenVersionConverter implements IVersionConverter
 
         if ($canonical->prereleaseLabel !== null) {
             $mavenLabel = strtolower($canonical->prereleaseLabel);
-            
-            // Check if it's SNAPSHOT with timestamp build metadata
-            if (strcasecmp($mavenLabel, self::SNAPSHOT_LABEL) === 0 && $canonical->buildMetadata !== null) {
-                // Reconstruct as timestamp snapshot
+
+            if ($mavenLabel === 'snapshot'
+                && $canonical->buildMetadata !== null
+                && preg_match(self::TIMESTAMP_PATTERN, $canonical->buildMetadata)) {
                 $version .= '-' . $canonical->buildMetadata;
             } else {
-                // Replace dots with dashes for Maven format
-                $mavenLabel = str_replace('.', '-', $mavenLabel);
-                
-                $version .= '-' . $mavenLabel;
-
-                // Add prerelease number with dash separator (e.g., alpha-1)
+                $version .= '-' . str_replace('.', '-', $mavenLabel);
                 if ($canonical->prereleaseNumber !== null) {
-                    $version .= '-'. $canonical->prereleaseNumber;
+                    $version .= '-' . $canonical->prereleaseNumber;
+                }
+                if ($canonical->buildMetadata !== null
+                    && stripos($canonical->buildMetadata, 'snapshot') !== false) {
+                    $version .= '-SNAPSHOT';
                 }
             }
-        } elseif ($canonical->prereleaseNumber !== null) {
-            // Numeric-only qualifier
-            $version .= '-' . $canonical->prereleaseNumber;
         }
 
         return $version;
@@ -131,4 +128,3 @@ final readonly class MavenVersionConverter implements IVersionConverter
         }
     }
 }
-

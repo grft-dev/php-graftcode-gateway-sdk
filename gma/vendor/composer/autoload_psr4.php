@@ -13,8 +13,9 @@ return array(
     'GuzzleHttp\\Psr7\\' => array($vendorDir . '/guzzlehttp/psr7/src'),
     'GuzzleHttp\\Promise\\' => array($vendorDir . '/guzzlehttp/promises/src'),
     'GuzzleHttp\\' => array($vendorDir . '/guzzlehttp/guzzle/src'),
-    'GraftcodeStorage\\' => array($vendorDir . '/graftcode/graftcode-php-storage/GraftcodeStorage'),
-    'GraftcodeProtocol\\' => array($vendorDir . '/graftcode/graftcode-php-protocol/GraftcodeProtocol'),
+    'GraftcodeStorage\\' => array($vendorDir . '/graftcode/graftcode-php-storage/GraftcodeStorage', $vendorDir . '/graftcode/graftcode-php-storage/GraftcodeStorage'),
+    'GraftcodeProtocol\\' => array($vendorDir . '/graftcode/graftcode-php-protocol/GraftcodeProtocol', $vendorDir . '/graftcode/graftcode-php-protocol/GraftcodeProtocol'),
     'GraftcodeModuleAnalyzer\\' => array($baseDir . '/GraftcodeModuleAnalyzer'),
+    'GraftcodeLogger\\' => array($vendorDir . '/graftcode/graftcode-php-logger/GraftcodeLogger'),
     'GraftCodeLogger\\' => array($vendorDir . '/graftcode/graftcode-php-logger/GraftCodeLogger'),
 );

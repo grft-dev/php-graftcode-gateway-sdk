@@ -92,5 +92,7 @@ enum UnifiedGraftModelType: int
     case ANNOTATIONS = 73; // language attributes; optional trailing suffix
     case ANNOTATION_DEPRECATED = 74; // payload: message, since, forRemoval, isError
     case TYPE_USAGE_UNION = 75; // payload: IS_NULLABLE, TYPE_USAGE_NODE...
+    case ENUM_UNDERLYING_TYPE = 76; // payload: TYPE_USAGE backing primitive
+    case ENUM_MEMBER = 77; // payload: NAME, TYPE_USAGE constant value
 }
 

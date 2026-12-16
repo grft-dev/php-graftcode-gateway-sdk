@@ -6,6 +6,7 @@ namespace GraftcodeModuleAnalyzer\Core\Handler;
 
 use Exception;
 use GraftcodeModuleAnalyzer\Core\Handler\Shared\{
+    SharedAnnotationsHandler,
     SharedCommentDocHandler,
     SharedMethodCompletionAnalyzerHandler,
     SharedTypeHandler
@@ -76,6 +77,12 @@ final class GlobalMethodAnalyzerHandler extends BaseHandler implements HandlersI
                 );
 
                 $globalMethodCommand = SharedCommentDocHandler::appendToPayloadIfPresent(
+                    $reflection,
+                    $globalMethodCommand,
+                    $handlers
+                );
+
+                $globalMethodCommand = SharedAnnotationsHandler::appendToPayloadIfPresent(
                     $reflection,
                     $globalMethodCommand,
                     $handlers

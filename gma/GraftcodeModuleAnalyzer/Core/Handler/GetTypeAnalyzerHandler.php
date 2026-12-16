@@ -16,7 +16,9 @@ use GraftcodeProtocol\{
 };
 use GraftcodeModuleAnalyzer\Utils\Const\Types;
 use GraftcodeModuleAnalyzer\Core\Analysis\MethodFilterHelper;
+use GraftcodeModuleAnalyzer\Core\Handler\Shared\EnumUgmMetadataAppender;
 use GraftcodeModuleAnalyzer\Core\Handler\Shared\MethodDispatch;
+use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedAnnotationsHandler;
 use ReflectionClass;
 use ReflectionClassConstant;
 use ReflectionMethod;
@@ -59,12 +61,21 @@ final class GetTypeAnalyzerHandler extends BaseHandler implements HandlersInterf
             $getTypeCommand = $this->addModifierToPayload($getTypeCommand, $clazz, $handlers);
             $getTypeCommand = $this->addGenericParametersToPayload($getTypeCommand, $clazz, $handlers);
             $getTypeCommand = $this->addTypeDefKindToPayload($getTypeCommand, $clazz);
+            $getTypeCommand = EnumUgmMetadataAppender::appendIfEnum($getTypeCommand, $clazz, $handlers);
             $getTypeCommand = $this->addTypeInheritanceToPayload($getTypeCommand, $clazz, $handlers);
-            $getTypeCommand = $this->addFieldsToPayload($getTypeCommand, $clazz, $handlers);
+            if (!$clazz->isEnum()) {
+                $getTypeCommand = $this->addFieldsToPayload($getTypeCommand, $clazz, $handlers);
+            }
             $getTypeCommand = $this->addMethodsToPayload($getTypeCommand, $clazz, $handlers);
             $getTypeCommand = $this->addStringCastMethodsToPayload($getTypeCommand, $clazz, $handlers);
             $getTypeCommand = $this->addConstructorsToPayload($getTypeCommand, $clazz, $handlers);
             $getTypeCommand = $this->addNestedTypesToPayload($getTypeCommand, $clazz, $handlers);
+
+            $getTypeCommand = SharedAnnotationsHandler::appendToPayloadIfPresent(
+                $clazz,
+                $getTypeCommand,
+                $handlers
+            );
 
             $this->logger->trackVerbose(
                 'Completed generating UnifiedGraftModel for type: {typeName}',
@@ -220,6 +231,7 @@ final class GetTypeAnalyzerHandler extends BaseHandler implements HandlersInterf
         ReflectionClass $clazz
     ): UnifiedGraftModel {
         $typeKind = match (true) {
+            $clazz->isEnum() => TypeKind::ENUM,
             $clazz->isInterface() => TypeKind::INTERFACE,
             $clazz->isAbstract() && !$clazz->isInterface() => TypeKind::ABSTRACT_CLASS,
             default => null,
@@ -423,10 +435,12 @@ final class GetTypeAnalyzerHandler extends BaseHandler implements HandlersInterf
         Handlers $handlers
     ): UnifiedGraftModel {
         $constructor = $clazz->getConstructor();
+        $keepForInstanceMethods = $this->hasAdmittedInstanceMethod($clazz, $handlers);
 
         if ($constructor !== null) {
             if ($constructor->isPublic()
-                && MethodFilterHelper::matchesFilter('__construct', $handlers->METHOD_FILTER, $clazz->getName())) {
+                && ($keepForInstanceMethods
+                    || MethodFilterHelper::matchesFilter('__construct', $handlers->METHOD_FILTER, $clazz->getName()))) {
                 $this->logger->trackVerbose(
                     'Adding constructor to payload for type: {typeName}',
                     ['typeName' => $clazz->getName()]
@@ -457,7 +471,8 @@ final class GetTypeAnalyzerHandler extends BaseHandler implements HandlersInterf
             ['typeName' => $clazz->getName()]
         );
 
-        if (!MethodFilterHelper::matchesFilter('__construct', $handlers->METHOD_FILTER, $clazz->getName())) {
+        if (!$keepForInstanceMethods
+            && !MethodFilterHelper::matchesFilter('__construct', $handlers->METHOD_FILTER, $clazz->getName())) {
             return $getTypeCommand;
         }
 
@@ -477,6 +492,30 @@ final class GetTypeAnalyzerHandler extends BaseHandler implements HandlersInterf
                 ]
             )
         );
+    }
+
+    /**
+     * With a method filter, an admitted instance method keeps its type's constructors:
+     * it cannot be called without one.
+     */
+    private function hasAdmittedInstanceMethod(ReflectionClass $clazz, Handlers $handlers): bool
+    {
+        if (trim((string) $handlers->METHOD_FILTER) === '') {
+            return false;
+        }
+
+        foreach ($clazz->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            if (!$method->isStatic()
+                && !$method->isConstructor()
+                && !$method->isDestructor()
+                && ($method->getName() === '__toString'
+                    || !str_starts_with($method->getName(), SpecialChars::PREFIX_MAGIC_METHOD))
+                && MethodFilterHelper::matchesFilter($method->getName(), $handlers->METHOD_FILTER, $clazz->getName())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function addStaticConstantToPayload(

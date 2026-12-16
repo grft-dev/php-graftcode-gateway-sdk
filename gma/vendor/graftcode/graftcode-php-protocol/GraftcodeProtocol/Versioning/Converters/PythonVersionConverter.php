@@ -25,7 +25,11 @@ final readonly class PythonVersionConverter implements IVersionConverter
 {
     // Enhanced PEP 440 pattern supporting all cases
     // Format: [epoch!]major.minor.patch[prerelease][.postN][.devN][+local]
-    private const string VERSION_PATTERN = '/^(?:(\d+)!)?(\d+)\.(\d+)\.(\d+)(?:\.?(a|alpha|b|beta|rc)\.?(\d+))?(?:\.?(post)\.?(\d+))?(?:\.?(dev)\.?(\d+))?(?:\+([a-zA-Z0-9.]+))?$/i';
+    private const string COMPACT_PRERELEASE_PATTERN =
+        '/^(?:(\d+)!)?(\d+)\.(\d+)\.(\d+)(alpha|beta|rc|snapshot|preview|pre)(\d+)?$/i';
+
+    private const string VERSION_PATTERN =
+        '/^(?:(\d+)!)?(\d+)\.(\d+)\.(\d+)(?:\.?(a|alpha|b|beta|rc|snapshot|preview|pre)\.?(\d+))?(?:\.?(post)\.?(\d+))?(?:\.?(dev)\.?(\d+))?(?:\+([a-zA-Z0-9.]+))?$/i';
 
     // Note: We preserve the original label format in canonical representation
     // "a" stays "a", "alpha" stays "alpha", "b" stays "b", "beta" stays "beta"
@@ -45,7 +49,22 @@ final readonly class PythonVersionConverter implements IVersionConverter
             return ParseResult::failureResult('Version string cannot be null or empty.');
         }
 
-        if (preg_match(self::VERSION_PATTERN, $versionString, $matches)) {
+        $trimmed = trim($versionString);
+        if (preg_match('/^(\d+)\.(\d+)$/', $trimmed, $shortCore)) {
+            return ParseResult::successResult(new PackageVersion(
+                (int)$shortCore[1],
+                (int)$shortCore[2],
+                0
+            ));
+        }
+
+        if (!preg_match(self::VERSION_PATTERN, $trimmed, $matches)) {
+            if (!preg_match(self::COMPACT_PRERELEASE_PATTERN, $trimmed, $matches)) {
+                return ParseResult::failureResult('Version string "' . $versionString . '" does not match Python PEP 440 format.');
+            }
+        }
+
+        if ($matches) {
             // Groups: [1]epoch [2]major [3]minor [4]patch [5]preLabel [6]preNum [7]post [8]postNum [9]dev [10]devNum [11]local
             $epoch = isset($matches[1]) && $matches[1] !== '' ? (int)$matches[1] : null;
             $major = (int)$matches[2];
@@ -79,7 +98,7 @@ final readonly class PythonVersionConverter implements IVersionConverter
                 if ($hasDev && ($hasPost || $prereleaseLabel)) {
                     // dev combined with other releases
                     $devNumber = isset($matches[10]) && $matches[10] !== '' ? $matches[10] : null;
-                    $buildParts[] = $devNumber ? 'dev. ' . $devNumber : 'dev';
+                    $buildParts[] = $devNumber ? 'dev.' . $devNumber : 'dev';
                 }
                 
                 $buildMetadata = !empty($buildParts) ? implode('.', $buildParts) : null;

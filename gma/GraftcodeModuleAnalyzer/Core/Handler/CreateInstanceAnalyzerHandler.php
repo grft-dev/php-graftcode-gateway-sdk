@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GraftcodeModuleAnalyzer\Core\Handler;
 
+use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedAnnotationsHandler;
 use GraftcodeModuleAnalyzer\Core\Handler\Shared\SharedCommentDocHandler;
 use GraftcodeModuleAnalyzer\Utils\Const\CustomTypes;
 use GraftcodeProtocol\{
@@ -68,6 +69,12 @@ final class CreateInstanceAnalyzerHandler extends BaseHandler implements Handler
             );
 
             $createInstanceCommand = SharedCommentDocHandler::appendToPayloadIfPresent(
+                $analyzedObject,
+                $createInstanceCommand,
+                $handlers
+            );
+
+            $createInstanceCommand = SharedAnnotationsHandler::appendToPayloadIfPresent(
                 $analyzedObject,
                 $createInstanceCommand,
                 $handlers
